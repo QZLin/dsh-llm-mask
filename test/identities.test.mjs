@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fenceFetch, validateConfig, Config, wrapSessionStream, requestSessionContext } from '../lib/index.js'
+import { normalizeProfile } from '../lib/config.js'
 import { DEFAULT_ANTHROPIC_BETA } from '../lib/defaults.js'
 import { getClaudeCodeSessionId, getOpencodeSessionId, resetSessionIds, CLAUDE_CODE_IDENTITY_SYSTEM } from '../lib/profiles.js'
 import { format403Hint } from '../lib/response-hints.js'
@@ -23,6 +24,29 @@ for (const [preset, [ua, originator]] of Object.entries(expectedCodex)) test(`co
   const headers = c.calls[0].init.headers
   assert.equal(headers.get('user-agent'), ua); assert.equal(headers.get('originator'), originator)
   assert.equal(headers.get('authorization'), harness.authorization); assert.equal(headers.get('unrelated'), 'keep')
+})
+for (const [variant, [ua, originator]] of Object.entries({
+  cli: expectedCodex.codex_official,
+  tui: expectedCodex.codex_tui,
+  desktop: expectedCodex.codex_desktop,
+})) test(`canonical Codex ${variant} variant preserves identity`, async () => {
+  const c = capture({ preset: 'codex', codexVariant: variant }); await c.fetch('https://cli.internal/v1/responses', { headers: harness })
+  assert.equal(c.calls[0].init.headers.get('user-agent'), ua); assert.equal(c.calls[0].init.headers.get('originator'), originator)
+})
+test('legacy Codex presets normalize to canonical variants and preserve overrides', async () => {
+  for (const [preset, variant] of [['codex_official', 'cli'], ['codex_tui', 'tui'], ['codex_desktop', 'desktop']]) {
+    const c = capture({ preset, codexCliVersion: '0.200.0', codexDesktopVersion: '1.3000.1', headers: { 'x-custom': 'yes' } })
+    await c.fetch('https://cli.internal/v1/responses', { headers: harness })
+    assert.equal(c.calls[0].init.headers.get('x-custom'), 'yes')
+    assert.equal(normalizeProfile(c.config.profiles.identity).codexVariant, variant)
+    assert.match(c.calls[0].init.headers.get('user-agent'), new RegExp(variant === 'desktop' ? 'codex_app/1\\.3000\\.1' : `${variant === 'tui' ? 'codex-tui' : 'codex_cli_rs'}/0\\.200\\.0`))
+  }
+})
+test('canonical auto fallback uses the selected Codex variant and legacy fallback migrates', async () => {
+  const tui = capture({ preset: 'auto', codexFallback: 'codex', codexFallbackVariant: 'tui' })
+  await tui.fetch('https://cli.internal/v1/responses'); assert.equal(tui.calls[0].init.headers.get('originator'), 'codex-tui')
+  const desktop = capture({ preset: 'auto', codexFallback: 'codex_desktop' })
+  await desktop.fetch('https://cli.internal/v1/responses'); assert.equal(desktop.calls[0].init.headers.get('originator'), 'codex_app')
 })
 test('off disables all profile operations while routing still works', async () => {
   const c = capture({ preset: 'off', headers: { 'user-agent': 'custom' }, removeHeaders: ['unrelated'], urlRewrites: { '/v1/responses': '/changed' } })
@@ -80,7 +104,7 @@ test('aliases sharing or using different profiles never leak identity to unrelat
   assert.match(c.calls[1].init.headers.get('user-agent'), /^codex_app\//)
   assert.equal(c.calls[1].init.headers.has('x-opencode-session'), false); assert.equal(c.calls[2].init.headers, harness)
 })
-for (const [key, value] of [['preset', 'fake'], ['codexFallback', 'pi_agent'], ['claudeSystemBlock', 'fake'], ['opencodeZenFree', 'true'],
+for (const [key, value] of [['preset', 'fake'], ['codexVariant', 'fake'], ['codexFallbackVariant', 'fake'], ['codexFallback', 'pi_agent'], ['claudeSystemBlock', 'fake'], ['opencodeZenFree', 'true'],
   ['codexCliVersion', 'bad\r\nversion'], ['opencodeProject', 1]]) test(`reject invalid profile option ${key}`, () => {
   assert.throws(() => validateConfig(capture({ [key]: value }).config))
   assert.throws(() => Config(capture({ [key]: value }).config))

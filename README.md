@@ -49,7 +49,8 @@ Use the LLM Mask configuration form or edit the `llm-mask` entry in your profile
         origin: http://localhost:8080
     profiles:
       codex:
-        preset: codex_official
+        preset: codex
+        codexVariant: cli
         codexCliVersion: "0.147.0"
         headers: {}
         removeHeaders: []
@@ -81,9 +82,7 @@ A named Profile may omit `preset` for custom-only transformations, or choose one
 | --- | --- |
 | `off` | Disables all Profile transformations; Gateway routing remains active |
 | `auto` | Detects Anthropic Messages paths after custom path rewrites; uses Claude Code there and `codexFallback` elsewhere |
-| `codex_official` | `codex_cli_rs/<version> (Windows 10.0.19045; x86_64) WindowsTerminal`, Originator `codex_cli_rs` |
-| `codex_tui` | `codex-tui/<version> (Windows 10.0.19045; x86_64) WindowsTerminal`, Originator `codex-tui` |
-| `codex_desktop` | `codex_app/<version> (Windows NT 10.0; Win64; x64)`, Originator `codex_app` |
+| `codex` | Native Codex identity selected by `codexVariant` |
 | `codex_claude_plugin` | `Claude Code/0.5.0 (Macos 15.5; arm64) iTerm2.app`, Originator `Claude Code` |
 | `pi_agent` | `pi-coding-agent/1.0`, Originator `pi` |
 | `claude_code_messages` | Full Claude CLI, Anthropic beta/version and measured Stainless headers, conversation-scoped `X-Claude-Code-Session-Id`, Messages body compatibility |
@@ -91,13 +90,36 @@ A named Profile may omit `preset` for custom-only transformations, or choose one
 
 The builders and recorded defaults are adapted from dsh-custom-header v0.4.1, rather than reconstructed as generic User-Agent placeholders. Defaults and override fields are:
 
+| `codexVariant` | User-Agent prefix | Originator | Version setting |
+| --- | --- | --- | --- |
+| `cli` (default) | `codex_cli_rs/` | `codex_cli_rs` | `codexCliVersion` |
+| `tui` | `codex-tui/` | `codex-tui` | `codexCliVersion` |
+| `desktop` | `codex_app/` | `codex_app` | `codexDesktopVersion` |
+
+The `auto` preset defaults to `codexFallback: codex` and `codexFallbackVariant: cli`. `codexFallback` accepts `codex` or the separate `codex_claude_plugin` legacy-compatible identity. When `codex` is selected, `codexFallbackVariant` accepts `cli`, `tui` or `desktop`. Anthropic Messages paths continue to select `claude_code_messages` regardless of fallback settings.
+
+An example `auto` Profile is:
+
+```yaml
+profiles:
+  automatic:
+    preset: auto
+    codexFallback: codex
+    codexFallbackVariant: tui
+    codexCliVersion: "0.147.0"
+```
+
+Defaults and override fields are:
+
 | Option | Default |
 | --- | --- |
 | `codexCliVersion` | `0.147.0` |
 | `codexDesktopVersion` | `1.2026.0628` |
 | `claudeCliVersion` | `2.1.220` |
 | `claudeSystemBlock` | `identity` (`billing` is also supported) |
-| `codexFallback` | `codex_official` (also `codex_tui`, `codex_desktop`, `codex_claude_plugin`) |
+| `codexVariant` | `cli` (also `tui`, `desktop`) |
+| `codexFallback` | `codex` (also `codex_claude_plugin`) |
+| `codexFallbackVariant` | `cli` (also `tui`, `desktop`) |
 | `opencodeVersion` | `1.19.0` |
 | `opencodeClient` / `opencodeProject` | `cli` / `global` |
 | `opencodeZenFree` | `false` |
@@ -111,6 +133,10 @@ claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-0
 Claude Code sends `claude-cli/<version> (external, sdk-cli)`, `Accept: application/json`, `X-App: cli`, `anthropic-version: 2023-06-01`, and the upstream measured Windows/Node/Stainless identity fields. opencode sends `opencode/<version> ai-sdk/provider-utils/4.0.23 runtime/bun/1.3.14`; its `msg_` request IDs use ascending timestamp/counter encoding and its stable `ses_` IDs use descending encoding, matching the upstream builders.
 
 These presets supply application-layer compatibility only. They do not emulate TLS, TCP or HTTP/2 fingerprints, execute the represented clients, or guarantee acceptance by any remote Gateway.
+
+The `codex` preset keeps native client identities selectable: `cli` uses `codex_cli_rs/<version>` with Originator `codex_cli_rs`, `tui` uses `codex-tui/<version>` with Originator `codex-tui`, and `desktop` uses `codex_app/<version>` with Originator `codex_app`. CLI and TUI share `codexCliVersion`; Desktop uses `codexDesktopVersion`.
+
+Existing `codex_official`, `codex_tui` and `codex_desktop` preset values, and the corresponding legacy `codexFallback` values, are recognized automatically and normalized to `codex` with the matching variant. Custom headers, removals, URL rewrites and version overrides are preserved, and saving through the UI writes the canonical form.
 
 ## Custom headers and URL rules
 

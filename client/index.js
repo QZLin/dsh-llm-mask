@@ -1,6 +1,6 @@
 import React from 'react'
 import { SettingsForm } from '@deepseek-ai/dsh-client-ui-primitives'
-import { validateConfig } from '../lib/config.js'
+import { validateConfig, migrateProfileIdentity } from '../lib/config.js'
 import { profileFields, advancedFields, headerRows, rewriteRows } from './fields.js'
 import { en, zh, localeKey, localeDictionary } from './locales.js'
 import { mountStyles } from './styles.js'
@@ -26,12 +26,15 @@ import { resolveGatewayAddress } from './gateway-address.js'
       if (state.status === 'unavailable') return t('Plugin is unavailable.');
       const value = draft ?? {
         gateways: Object.entries(state.value?.gateways ?? {}).map(([name, row]) => ({ name, ...row })),
-        profiles: Object.entries(state.value?.profiles ?? {}).map(([name, row]) => ({
-          ...row, name, extraHeaders: Object.entries(row.extraHeaders ?? {}).map(([key, value]) => ({ key, value })),
-          urlRewrites: Object.entries(row.urlRewrites ?? {}).map(([pattern, target]) => ({ pattern, ...(typeof target === 'string' ? { path: target } : target) })),
-          headers: Object.entries(row.headers ?? {}).map(([key, value]) => ({ key, value })),
-          removeHeaders: (row.removeHeaders ?? []).join('\n'),
-        })),
+        profiles: Object.entries(state.value?.profiles ?? {}).map(([name, raw]) => {
+          const row = migrateProfileIdentity(raw)
+          return {
+            ...row, name, extraHeaders: Object.entries(row.extraHeaders ?? {}).map(([key, value]) => ({ key, value })),
+            urlRewrites: Object.entries(row.urlRewrites ?? {}).map(([pattern, target]) => ({ pattern, ...(typeof target === 'string' ? { path: target } : target) })),
+            headers: Object.entries(row.headers ?? {}).map(([key, value]) => ({ key, value })),
+            removeHeaders: (row.removeHeaders ?? []).join('\n'),
+          }
+        }),
       };
       const disabled = state.writable === false || saving;
       const stage = next => { setDraft(next); setError(''); setProviderHints([]); };

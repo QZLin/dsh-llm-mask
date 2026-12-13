@@ -26,9 +26,10 @@ export function rewriteRows(rows) {
 
 export function profileFields(row, index, update, disabled, t) {
   const edit = patch => update('profiles', index, patch)
+  const optionLabel = (label, value) => ({ cli: t('CLI'), tui: t('TUI'), desktop: t('Desktop'), codex: t('Codex'), codex_claude_plugin: t('Claude Code Codex plugin') }[value] ?? value)
   const select = (label, value, values, onChange) => h('label', { key: label }, t(label), h('select', {
     'aria-label': label, value, disabled, onChange: e => onChange(e.target.value),
-  }, ...values.map(value => h('option', { key: value, value }, value || t('Custom only')))))
+  }, ...values.map(value => h('option', { key: value, value }, value ? optionLabel(label, value) : t('Custom only')))))
   const text = (label, field) => h('label', { key: field }, t(label), h('input', {
     'aria-label': label, value: row[field] ?? PROFILE_DEFAULTS[field], disabled,
     onChange: e => edit({ [field]: e.target.value }),
@@ -36,10 +37,19 @@ export function profileFields(row, index, update, disabled, t) {
   const result = [select('Identity preset', row.preset ?? '', ['', ...PRESETS], preset => {
     edit({ preset: preset || undefined })
   }), h('p', { key: 'scenario' }, t(scenarioOf(row.preset)))]
-  if (row.preset === 'auto') result.push(select('Codex fallback', row.codexFallback ?? 'codex_official',
-    ['codex_official', 'codex_tui', 'codex_desktop', 'codex_claude_plugin'], codexFallback => edit({ codexFallback })))
-  if (['auto', 'codex_official', 'codex_tui'].includes(row.preset)) result.push(text('Codex CLI version', 'codexCliVersion'))
-  if (['auto', 'codex_desktop'].includes(row.preset)) result.push(text('Codex Desktop version', 'codexDesktopVersion'))
+  if (row.preset === 'codex') {
+    result.push(select('Codex client variant', row.codexVariant ?? 'cli', ['cli', 'tui', 'desktop'], codexVariant => edit({ codexVariant })))
+    if (['cli', 'tui'].includes(row.codexVariant ?? 'cli')) result.push(text('Codex CLI version', 'codexCliVersion'))
+    else result.push(text('Codex Desktop version', 'codexDesktopVersion'))
+  }
+  if (row.preset === 'auto') {
+    result.push(select('Codex fallback', row.codexFallback ?? 'codex', ['codex', 'codex_claude_plugin'], codexFallback => edit({ codexFallback })))
+    if ((row.codexFallback ?? 'codex') === 'codex') {
+      result.push(select('Codex fallback variant', row.codexFallbackVariant ?? 'cli', ['cli', 'tui', 'desktop'], codexFallbackVariant => edit({ codexFallbackVariant })))
+      if (['cli', 'tui'].includes(row.codexFallbackVariant ?? 'cli')) result.push(text('Codex CLI version', 'codexCliVersion'))
+      else result.push(text('Codex Desktop version', 'codexDesktopVersion'))
+    }
+  }
   if (['auto', 'claude_code_messages'].includes(row.preset)) result.push(
     text('Claude CLI version', 'claudeCliVersion'), text('Anthropic beta headers', 'anthropicBeta'),
     select('Claude system block', row.claudeSystemBlock ?? 'identity', ['identity', 'billing'], claudeSystemBlock => edit({ claudeSystemBlock })))
