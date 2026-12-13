@@ -239,3 +239,61 @@ test('Gateway table and Mask list retain separate rows and disable populated rea
   assert.equal(masks.props['aria-labelledby'], masks.findByType('h2').props.id)
   act(() => render.unmount())
 })
+test('adding the reported hostname/path previews correct addresses and saves only the origin', async () => {
+  const { MaskPage } = bundle(); let saved
+  const snapshot = { status: 'ready', writable: true, revision: 31, value: { gateways: {}, profiles: {} } }
+  let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: {
+    subscribe() { return () => {} }, getSnapshot() { return snapshot }, async mutate(ops, revision) { saved = { ops, revision }; return true },
+  } })) })
+  act(() => render.root.findAllByType('button').find(button => button.children[0] === 'Add Gateway').props.onClick())
+  act(() => render.root.findByProps({ 'aria-label': 'Gateway name' }).props.onChange({ target: { value: 'agentrouter' } }))
+  act(() => render.root.findByProps({ 'aria-label': 'Gateway origin' }).props.onChange({ target: { value: 'ps.air-outer.com/v1' } }))
+  const preview = JSON.stringify(render.toJSON())
+  assert.match(preview, /https:\/\/ps\.air-outer\.com/)
+  assert.match(preview, /https:\/\/agentrouter\.internal\/v1/)
+  assert.equal(render.root.findByProps({ 'aria-label': 'Gateway origin' }).props['aria-invalid'], false)
+  await act(async () => render.root.findByType('form').props.onSave())
+  assert.equal(saved.revision, 31)
+  assert.equal(saved.ops[0].value.agentrouter.origin, 'https://ps.air-outer.com')
+  assert.equal(render.root.findByType('form').props.state.failed, false)
+  assert.match(JSON.stringify(render.toJSON()), /https:\/\/agentrouter\.internal\/v1/)
+  act(() => render.unmount())
+})
+test('unsafe API address remains a draft and never reaches configuration mutation', async () => {
+  const { MaskPage } = bundle(); let writes = 0
+  const snapshot = { status: 'ready', writable: true, revision: 1, value: { gateways: { cli: { origin: 'https://gateway.example.com' } }, profiles: {} } }
+  let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: {
+    subscribe() { return () => {} }, getSnapshot() { return snapshot }, async mutate() { writes++; return true },
+  } })) })
+  act(() => render.root.findByProps({ 'aria-label': 'Gateway origin' }).props.onChange({ target: { value: 'example.com/v1?token=private' } }))
+  assert.equal(render.root.findByProps({ 'aria-label': 'Gateway origin' }).props['aria-invalid'], true)
+  await act(async () => render.root.findByType('form').props.onSave())
+  assert.equal(writes, 0); assert.equal(render.root.findByType('form').props.state.dirty, true)
+  act(() => render.unmount())
+})
+test('the complete reported HTTPS origin saves successfully even with pasted trailing whitespace', async () => {
+  const { MaskPage } = bundle()
+  for (const origin of ['https://ps.air-outer.com', 'https://ps.air-outer.com ']) {
+    let saved
+    const snapshot = { status: 'ready', writable: true, revision: 1, value: { gateways: { agentrouter: { origin: 'https://old.example.com' } }, profiles: {} } }
+    let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: {
+      subscribe() { return () => {} }, getSnapshot() { return snapshot }, async mutate(ops) { saved = ops; return true },
+    } })) })
+    act(() => render.root.findByProps({ 'aria-label': 'Gateway origin' }).props.onChange({ target: { value: origin } }))
+    await act(async () => render.root.findByType('form').props.onSave())
+    assert.equal(saved[0].value.agentrouter.origin, 'https://ps.air-outer.com')
+    assert.equal(render.root.findByType('form').props.state.failed, false)
+    act(() => render.unmount())
+  }
+})
+test('untranslated dynamic validation errors retain their readable reason', async () => {
+  const { MaskPage } = bundle()
+  const snapshot = { status: 'ready', writable: true, revision: 1, value: { gateways: { agentrouter: { origin: 'https://ps.air-outer.com', profile: 'missing' } }, profiles: {} } }
+  let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { t: () => 'untranslated_key', maskForm: {
+    subscribe() { return () => {} }, getSnapshot() { return snapshot }, async mutate() { throw Error('Must not mutate invalid settings') },
+  } })) })
+  act(() => render.root.findByProps({ 'aria-label': 'Gateway origin' }).props.onChange({ target: { value: 'https://ps.air-outer.com' } }))
+  await act(async () => render.root.findByType('form').props.onSave())
+  assert.match(render.root.findByProps({ role: 'alert' }).children[0], /unknown Client Profile: missing/)
+  act(() => render.unmount())
+})

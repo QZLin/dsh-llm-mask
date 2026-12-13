@@ -68,7 +68,17 @@ export const en = {
   "Removed headers": "Removed headers",
   "URL rules": "URL rules",
   "Profile options": "Profile options",
-  "Custom headers": "Custom headers"
+  "Custom headers": "Custom headers",
+  "Enter a Gateway address.": "Enter a Gateway address.",
+  "Enter a hostname or an absolute HTTP(S) address without spaces or backslashes.": "Enter a hostname or an absolute HTTP(S) address without spaces or backslashes.",
+  "Enter a valid Gateway hostname or HTTP(S) address.": "Enter a valid Gateway hostname or HTTP(S) address.",
+  "Gateway addresses must use HTTP or HTTPS.": "Gateway addresses must use HTTP or HTTPS.",
+  "Gateway addresses must not contain credentials, query parameters or fragments.": "Gateway addresses must not contain credentials, query parameters or fragments.",
+  "Paste an origin or API base URL, e.g. ps.air-outer.com/v1.": "Paste an origin or API base URL, e.g. ps.air-outer.com/v1.",
+  "Gateway origin to save": "Gateway origin to save",
+  "Provider base URL": "Provider base URL",
+  "Set these base URLs in your existing Providers; API paths are not stored in Gateway origins.": "Set these base URLs in your existing Providers; API paths are not stored in Gateway origins.",
+  "Gateway origins must not use virtual .internal hostnames.": "Gateway origins must not use virtual .internal hostnames."
 }
 export const zh = {
   "LLM Mask": "LLM \u8bf7\u6c42\u4f2a\u88c5",
@@ -139,7 +149,17 @@ export const zh = {
   "Removed headers": "\u79fb\u9664\u7684\u8bf7\u6c42\u5934",
   "URL rules": "URL \u89c4\u5219",
   "Profile options": "\u914d\u7f6e\u8be6\u60c5",
-  "Custom headers": "\u81ea\u5b9a\u4e49\u8bf7\u6c42\u5934"
+  "Custom headers": "\u81ea\u5b9a\u4e49\u8bf7\u6c42\u5934",
+  "Enter a Gateway address.": "\u8bf7\u586b\u5199\u7f51\u5173\u5730\u5740\u3002",
+  "Enter a hostname or an absolute HTTP(S) address without spaces or backslashes.": "\u8bf7\u586b\u5199\u4e3b\u673a\u540d\u6216\u5b8c\u6574 HTTP(S) \u5730\u5740\uff0c\u4e0d\u8981\u5305\u542b\u7a7a\u683c\u6216\u53cd\u659c\u6760\u3002",
+  "Enter a valid Gateway hostname or HTTP(S) address.": "\u8bf7\u586b\u5199\u6709\u6548\u7684\u7f51\u5173\u4e3b\u673a\u540d\u6216 HTTP(S) \u5730\u5740\u3002",
+  "Gateway addresses must use HTTP or HTTPS.": "\u7f51\u5173\u5730\u5740\u5fc5\u987b\u4f7f\u7528 HTTP \u6216 HTTPS\u3002",
+  "Gateway addresses must not contain credentials, query parameters or fragments.": "\u7f51\u5173\u5730\u5740\u4e0d\u80fd\u5305\u542b\u51ed\u636e\u3001\u67e5\u8be2\u53c2\u6570\u6216\u7247\u6bb5\u3002",
+  "Paste an origin or API base URL, e.g. ps.air-outer.com/v1.": "\u53ef\u7c98\u8d34\u7f51\u5173\u6e90\u5730\u5740\u6216 API \u5730\u5740\uff0c\u4f8b\u5982 ps.air-outer.com/v1\u3002",
+  "Gateway origin to save": "\u5c06\u4fdd\u5b58\u7684\u7f51\u5173\u6e90\u5730\u5740",
+  "Provider base URL": "Provider \u7684 baseURL",
+  "Set these base URLs in your existing Providers; API paths are not stored in Gateway origins.": "\u8bf7\u5728\u73b0\u6709 Provider \u4e2d\u8bbe\u7f6e\u4ee5\u4e0b baseURL\uff1bAPI \u8def\u5f84\u4e0d\u4f1a\u4fdd\u5b58\u5230\u7f51\u5173\u6e90\u5730\u5740\u4e2d\u3002",
+  "Gateway origins must not use virtual .internal hostnames.": "\u7f51\u5173\u6e90\u5730\u5740\u4e0d\u80fd\u4f7f\u7528\u865a\u62df .internal \u4e3b\u673a\u540d\u3002"
 }
 export const localeKey = key => key.toLowerCase().replace(/[^a-z0-9]+/g, '_')
 export const localeDictionary = dictionary => Object.fromEntries(Object.entries(dictionary).map(([key, value]) => [localeKey(key), value]))

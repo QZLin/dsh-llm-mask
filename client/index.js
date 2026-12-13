@@ -4,6 +4,7 @@ import { validateConfig } from '../lib/config.js'
 import { profileFields, advancedFields, headerRows, rewriteRows } from './fields.js'
 import { en, zh, localeKey, localeDictionary } from './locales.js'
 import { mountStyles } from './styles.js'
+import { resolveGatewayAddress } from './gateway-address.js'
     const h = React.createElement;
     const SETTINGS_NS = 'llm-mask';
     const NS = 'settings.llm-mask';
@@ -19,6 +20,7 @@ import { mountStyles } from './styles.js'
       const [draft, setDraft] = React.useState(null);
       const [saving, setSaving] = React.useState(false);
       const [error, setError] = React.useState('');
+      const [providerHints, setProviderHints] = React.useState([]);
       if (view === 'summary') return t('Virtual Gateway routing and HTTP Client Profiles.');
       if (state.status === 'loading') return t('Loading settings…');
       if (state.status === 'unavailable') return t('Plugin is unavailable.');
@@ -32,7 +34,7 @@ import { mountStyles } from './styles.js'
         })),
       };
       const disabled = state.writable === false || saving;
-      const stage = next => { setDraft(next); setError(''); };
+      const stage = next => { setDraft(next); setError(''); setProviderHints([]); };
       const update = (section, index, patch) => stage({ ...value,
         [section]: value[section].map((row, i) => i === index ? { ...row, ...patch } : row),
       });
@@ -41,6 +43,26 @@ import { mountStyles } from './styles.js'
       const input = (label, val, onChange) => h('label', {}, h('span', { className: 'llmMask-label' }, t(label)), h('input', {
         'aria-label': label, value: val ?? '', disabled, onChange: e => onChange(e.target.value),
       }));
+      const errorText = message => Object.hasOwn(en, message) ? t(message) : message;
+      const originField = (row, i) => {
+        let address, failure;
+        if (row.origin?.trim()) {
+          try { address = resolveGatewayAddress(row.origin, row.name); }
+          catch (error) { failure = errorText(error.message); }
+        }
+        return h('div', { className: 'llmMask-origin-editor' },
+          h('label', {}, h('span', { className: 'llmMask-label' }, t('Gateway origin')),
+            h('input', { 'aria-label': 'Gateway origin', value: row.origin ?? '', disabled,
+              placeholder: 'https://gateway.example.com', 'aria-invalid': Boolean(failure),
+              'aria-describedby': `${sectionId}-origin-${i}`,
+              onChange: e => update('gateways', i, { origin: e.target.value }) })),
+          h('div', { id: `${sectionId}-origin-${i}`, className: 'llmMask-origin-hint' },
+            failure ? h('span', { role: 'status' }, failure) : !address
+              ? t('Paste an origin or API base URL, e.g. ps.air-outer.com/v1.')
+              : h(React.Fragment, {},
+                address.origin !== row.origin ? h('div', {}, t('Gateway origin to save'), ': ', h('code', {}, address.origin)) : null,
+                address.pathname !== '/' ? h('div', {}, t('Provider base URL'), ': ', h('code', {}, address.providerBaseURL)) : null)));
+      };
       const save = async () => {
         if (!draft || disabled) return;
         setSaving(true);
@@ -54,8 +76,12 @@ import { mountStyles } from './styles.js'
             }
           };
           unique(value.gateways, true); unique(value.profiles, false);
-          const gateways = Object.fromEntries(value.gateways.map(({ name, profile, ...row }) =>
-            [name, { ...row, ...(profile ? { profile } : {}) }]));
+          const hints = [];
+          const gateways = Object.fromEntries(value.gateways.map(({ name, profile, ...row }) => {
+            const address = resolveGatewayAddress(row.origin, name);
+            if (address.pathname !== '/') hints.push(address.providerBaseURL);
+            return [name, { ...row, origin: address.origin, ...(profile ? { profile } : {}) }];
+          }));
           const profiles = Object.fromEntries(value.profiles.map(row => {
             const seen = new Set();
             for (const header of row.headers) {
@@ -74,9 +100,9 @@ import { mountStyles } from './styles.js'
             { op: 'set', path: ['gateways'], value: gateways },
             { op: 'set', path: ['profiles'], value: profiles },
           ], state.revision);
-          if (accepted) setDraft(null);
+          if (accepted) { setDraft(null); setProviderHints(hints); }
           else setError('Settings were rejected. Check aliases, origins and profiles.');
-        } catch (error) { setError(error.message); }
+        } catch (error) { setError(errorText(error.message)); }
         finally { setSaving(false); }
       };
       return h('div', { className: 'llmMask-root' }, h(SettingsForm, {
@@ -84,7 +110,7 @@ import { mountStyles } from './styles.js'
           saveFailed: t('Settings were rejected.'), save: t('Save'), saving: t('Saving…') },
         state: { available: true, writable: !disabled, dirty: draft !== null, invalid: false,
           saving, failed: Boolean(error) }, onSave: save,
-        onDiscard: () => { setDraft(null); setError(''); },
+        onDiscard: () => { setDraft(null); setError(''); setProviderHints([]); },
       },
       h('section', { className: 'llmMask-gateways', 'aria-labelledby': gatewaysTitle },
         h('header', { className: 'llmMask-section-head' },
@@ -101,7 +127,7 @@ import { mountStyles } from './styles.js'
               h('td', { 'data-label': t('Gateway name') },
                 input('Gateway name', row.name, name => update('gateways', i, { name })),
                 h('code', { className: 'llmMask-virtual-host' }, `${row.name || 'name'}.internal`)),
-              h('td', { 'data-label': t('Gateway origin') }, input('Gateway origin', row.origin, origin => update('gateways', i, { origin }))),
+              h('td', { 'data-label': t('Gateway origin') }, originField(row, i)),
               h('td', { 'data-label': t('Client Profile') }, h('label', {},
                 h('span', { className: 'llmMask-label' }, t('Client Profile')),
                 h('select', { 'aria-label': 'Client Profile', disabled, value: row.profile ?? '',
@@ -153,6 +179,9 @@ import { mountStyles } from './styles.js'
               h('details', { className: 'llmMask-advanced' }, h('summary', {}, t('Advanced compatibility')),
                 ...advancedFields(row, i, update, disabled, t))));
         }))),
+      providerHints.length > 0 && h('div', { className: 'llmMask-provider-hints', role: 'status' },
+        h('p', {}, t('Set these base URLs in your existing Providers; API paths are not stored in Gateway origins.')),
+        ...providerHints.map(url => h('code', { key: url }, url))),
       error && h('p', { role: 'alert' }, error)));
     }
     function MaskPanel(props) {
