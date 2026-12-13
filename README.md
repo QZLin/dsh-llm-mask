@@ -12,12 +12,13 @@ Install the `dsh-llm-mask` package bundle through Harness's plugin manager. The 
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm typecheck
 pnpm run build
 pnpm test
 pnpm pack --dry-run
 ```
 
-The project remains JavaScript ESM. The build bundles the JavaScript UI source under `client/` into `lib/client.js` using esbuild and checks all shipped JavaScript modules. Host modules require no compilation and no runtime dependency on dsh-custom-header.
+The project uses TypeScript 7 for its server modules and browser UI. Server sources live under `src/` and compile to JavaScript ESM in `lib/`; the React/TSX UI is bundled into `lib/client.js` with esbuild. The published package contains generated JavaScript only, so DSH loads it with the existing Node.js ESM entry points and no runtime TypeScript loader. `pnpm typecheck` checks the server source with strict compiler settings, and the build checks every generated JavaScript module.
 
 ## Provider and Gateway configuration
 
