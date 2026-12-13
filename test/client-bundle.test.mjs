@@ -22,9 +22,14 @@ test('client mounts all existing settings slots using the shared config form', (
   client.apply({ effect(fn) { fn() }, configForms: { get(ns) { assert.equal(ns, 'llm-mask'); return form },
     whileServed(names, fn) { assert.equal(names[0], 'llm-mask'); return fn() } },
     slots: { inject(_, fn) { fn() }, register(options, component) { registrations.push({ options, component }) } } })
-  assert.equal(registrations.length, 3)
-  assert.equal(registrations[0].options.key, 'dsh-llm-mask')
-  assert.equal(registrations[1].options.key, 'dsh-llm-mask#llm-mask')
+  assert.equal(registrations.length, 5)
+  const bySlot = name => registrations.find(row => row.options.name === name)
+  assert.equal(bySlot('main').options.key, 'llm-mask')
+  assert.equal(bySlot('sidebar.panellist').options.id, 'llm-mask')
+  assert.equal(bySlot('settings.section').options.id, 'llm-mask')
+  assert.equal(bySlot('plugins.bundle.config').options.key, 'dsh-llm-mask')
+  assert.equal(bySlot('plugins.row.config').options.key, 'dsh-llm-mask#llm-mask')
+  assert.equal(bySlot('plugins.item'), undefined)
   for (const registration of registrations) assert.equal(registration.options.inject().maskForm, form)
 })
 test('UI adds Gateway, Profile and User-Agent and saves atomic normal mutations', async () => {
@@ -148,4 +153,66 @@ test('per-Gateway compatibility checkbox is persisted through normal mutation', 
   act(() => render.root.findByProps({ 'aria-label': 'Gateway requiredArray' }).props.onChange({ target: { checked: true } }))
   await act(async () => render.root.findByType('form').props.onSave())
   assert.equal(saved[0].value.cli.compatibility.requiredArray, true); act(() => render.unmount())
+})
+test('settings schema survives the Host-to-browser wire without module closures', async () => {
+  const { default: Schema } = await import('@deepseek-ai/schemastery')
+  const { Config, validateConfig } = await import('../lib/index.js')
+  const wire = JSON.parse(JSON.stringify(Config.toJSON()))
+  // Harness volatileForm removes reference metadata before rehydrating the
+  // serialized schema in ConfigFormController.decode().
+  for (const node of Object.values(wire.refs)) delete node.meta?.volatile
+  assert.doesNotMatch(JSON.stringify(wire), /"callback"|validateConfig|normalizeProfile/)
+  const clientSchema = new Schema(wire)
+  for (const value of [{ gateways: {}, profiles: {} }, {
+    gateways: { cli: { origin: 'https://gateway.example.com', profile: 'cli' } },
+    profiles: { cli: { preset: 'claude_code_messages', headers: { 'user-agent': 'custom' },
+      urlRewrites: { '/old': { path: '/v1/messages', appendQuery: 'beta=true' } } } },
+  }]) {
+    const decoded = clientSchema(value)
+    assert.equal(validateConfig(decoded).size, Object.keys(value.gateways).length)
+  }
+  assert.throws(() => clientSchema({ profiles: { cli: { headers: { Host: 'bad' } } } }), /headers/)
+})
+test('sidebar entry is available before settings are served and owns its main panel', () => {
+  const client = bundle(); const rows = []; let watches = 0
+  const unavailable = { status: 'unavailable' }
+  const form = { getSnapshot() { return unavailable }, subscribe() { return () => {} } }
+  client.apply({ effect(fn) { fn() }, configForms: { get() { return form },
+    whileServed() { watches++; return () => {} } },
+    slots: { inject(_, fn) { return fn() }, register(options, component) { rows.push({ options, component }); return () => {} } } })
+  assert.equal(watches, 2)
+  assert.deepEqual(rows.map(row => row.options.name), ['main', 'sidebar.panellist', 'settings.section'])
+  const main = rows[0]; assert.equal(main.options.key, rows[1].options.id)
+  let render; act(() => { render = Renderer.create(React.createElement(main.component, main.options.inject())) })
+  assert.equal(render.root.findByType('h1').children[0], 'LLM Mask')
+  assert.match(JSON.stringify(render.toJSON()), /Plugin is unavailable/)
+  act(() => render.unmount())
+})
+test('sidebar form moves from loading to editable after wire-schema decoding and saves the revision', async () => {
+  const { Config } = await import('../lib/index.js')
+  const { default: Schema } = await import('@deepseek-ai/schemastery')
+  const wire = JSON.parse(JSON.stringify(Config.toJSON()))
+  for (const node of Object.values(wire.refs)) delete node.meta?.volatile
+  const decoder = new Schema(wire)
+  let snapshot = { status: 'loading', writable: false }; const listeners = new Set(); const writes = []
+  const form = { getSnapshot: () => snapshot, subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
+    async mutate(ops, revision) { writes.push({ ops, revision }); return true } }
+  const client = bundle(); const rows = []
+  client.apply({ effect(fn) { fn() }, configForms: { get() { return form }, whileServed() { return () => {} } },
+    slots: { inject(_, fn) { return fn() }, register(options, component) { rows.push({ options, component }); return () => {} } } })
+  const main = rows.find(row => row.options.name === 'main'); let render
+  act(() => { render = Renderer.create(React.createElement(main.component, main.options.inject())) })
+  assert.match(JSON.stringify(render.toJSON()), /Loading settings/)
+  await act(async () => {
+    snapshot = { status: 'ready', writable: true, revision: 23, value: decoder({ gateways: {}, profiles: {} }) }
+    for (const listener of listeners) listener()
+  })
+  assert.doesNotMatch(JSON.stringify(render.toJSON()), /Loading settings/)
+  act(() => render.root.findAllByType('button').find(button => button.children[0] === 'Add Gateway').props.onClick())
+  act(() => render.root.findByProps({ 'aria-label': 'Gateway name' }).props.onChange({ target: { value: 'cli' } }))
+  act(() => render.root.findByProps({ 'aria-label': 'Gateway origin' }).props.onChange({ target: { value: 'https://gateway.example.com' } }))
+  await act(async () => render.root.findByType('form').props.onSave())
+  assert.equal(writes[0].revision, 23)
+  assert.equal(writes[0].ops[0].value.cli.origin, 'https://gateway.example.com')
+  act(() => render.unmount()); assert.equal(listeners.size, 0)
 })

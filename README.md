@@ -71,7 +71,7 @@ Aliases must be one valid ASCII DNS label, 1–63 characters, with letters, digi
 
 Gateway origins must be absolute HTTP(S) origins with optional port and trailing root slash. Credentials, non-root paths, queries, fragments and `.internal` destinations are rejected. There are no wildcard hostname rules. A Gateway without a Profile performs URL routing only, including when compatibility settings are present.
 
-Both top-level dictionaries are Cordis volatile settings. UI writes use normal `configForms` mutations and the current revision; Harness persists them in the profile configuration. Subsequent requests read the updated dictionaries without a restart. Field validation occurs in the schema, UI validation checks cross-references before saving, and activation/request-time validation rejects dangling Profile references from YAML updates.
+Both top-level dictionaries are Cordis volatile settings. UI writes use normal `configForms` mutations and the current revision; Harness persists them in the profile configuration. Subsequent requests read the updated dictionaries without a restart. The schema uses portable declarative field rules so Harness can serialize and validate it in the browser. UI validation checks complete origins and cross-references before saving; activation/request-time validation enforces all Gateway/Profile rules, including dangling references from YAML updates.
 
 ## Built-in Client Profiles
 
@@ -163,7 +163,7 @@ Bodies retain original bytes when no transformation changes them. Changed bodies
 
 ## Configuration UI
 
-The form appears on the bundle settings page, component row configuration and plugin card. English and Chinese locale dictionaries and a responsive layout are included.
+Open **LLM Mask** directly from the left sidebar, or choose it in the Settings panel navigation. The same form remains available on the bundle settings page and component row configuration. English and Chinese locale dictionaries and a responsive layout are included.
 
 **Gateways** supports adding/removing aliases, editing origins, displaying the generated `.internal` hostname, selecting a Profile and toggling `requiredArray`.
 

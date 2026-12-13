@@ -1,6 +1,7 @@
 // Responsive settings layout adapted from the dsh-custom-header UI (MIT).
 // Copyright (c) 2026 Asaiuta. See THIRD_PARTY_NOTICES.md.
-const CSS = `.llmMask-root{max-width:960px;color:var(--dsw-alias-label-primary)}
+const CSS = `.llmMask-panel{height:100%;box-sizing:border-box;overflow:auto;padding:24px}.llmMask-panel>h1{font-size:22px;margin:0 0 20px}
+.llmMask-root{max-width:960px;color:var(--dsw-alias-label-primary)}
 .llmMask-root fieldset{display:grid;gap:12px;margin:16px 0;padding:16px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px}
 .llmMask-root label{display:flex;flex-direction:column;gap:5px;font-size:13px}
 .llmMask-root input,.llmMask-root select,.llmMask-root textarea{padding:7px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-3);color:inherit;max-width:100%;box-sizing:border-box}

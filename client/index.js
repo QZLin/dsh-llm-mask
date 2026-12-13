@@ -120,19 +120,41 @@ import { mountStyles } from './styles.js'
       h('button', { type: 'button', disabled, onClick: () => add('profiles', { name: '', headers: [], removeHeaders: '' }) }, t('Add Profile')),
       error && h('p', { role: 'alert' }, error)));
     }
+    function MaskPanel(props) {
+      return h('section', { className: 'llmMask-panel' },
+        h('h1', {}, props.t?.('LLM Mask') ?? 'LLM Mask'), h(MaskPage, props));
+    }
+    function MaskIcon({ size = 20 }) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.6, 'aria-hidden': true },
+        h('path', { d: 'M4 6h16M4 12h16M4 18h16' }),
+        h('circle', { cx: 9, cy: 6, r: 2, fill: 'var(--dsw-alias-bg-layer-1)' }),
+        h('circle', { cx: 15, cy: 12, r: 2, fill: 'var(--dsw-alias-bg-layer-1)' }),
+        h('circle', { cx: 7, cy: 18, r: 2, fill: 'var(--dsw-alias-bg-layer-1)' }));
+    }
     function apply(ctx) {
       const form = ctx.configForms.get(SETTINGS_NS);
       const bound = ctx.locale?.bind?.(NS);
       const t = bound ? key => bound(localeKey(key)) : key => key;
       if (ctx.locale?.register) ctx.effect(() => ctx.locale.register(NS, { en: localeDictionary(en), zh: localeDictionary(zh) }), 'llm-mask: dictionaries');
       ctx.effect(mountStyles, 'llm-mask: responsive settings styles');
-      for (const [slot, options] of [
-        ['plugins.bundle.config', { key: 'dsh-llm-mask' }],
-        ['plugins.row.config', { key: 'dsh-llm-mask#llm-mask' }],
-        ['plugins.item', { id: SETTINGS_NS, order: 30, label: () => t('LLM Mask') }],
+      const register = (slot, options, component = MaskPage) => ctx.slots.inject(slot, () =>
+        ctx.slots.register({ ...options, name: slot, locale: NS,
+          inject: () => ({ maskForm: form, t }) }, component));
+      // Own navigation entries must remain visible even when the Host cannot
+      // serve the namespace. The page then shows its unavailable state.
+      ctx.effect(() => register('main', { key: SETTINGS_NS }, MaskPanel), 'llm-mask: main settings panel');
+      ctx.effect(() => register('sidebar.panellist', {
+        id: SETTINGS_NS, order: 35, label: () => t('LLM Mask'),
+      }, MaskIcon), 'llm-mask: sidebar entry');
+      ctx.effect(() => register('settings.section', {
+        id: SETTINGS_NS, order: 50, label: () => t('LLM Mask'),
+      }, MaskPanel), 'llm-mask: settings navigation');
+      for (const [slot, key] of [
+        ['plugins.bundle.config', 'dsh-llm-mask'],
+        ['plugins.row.config', 'dsh-llm-mask#llm-mask'],
       ]) ctx.effect(() => ctx.configForms.whileServed([SETTINGS_NS], () =>
-        ctx.slots.inject(slot, () => ctx.slots.register({ ...options, name: slot,
-          inject: () => ({ maskForm: form, t }) }, MaskPage))), `llm-mask: ${slot}`);
+        register(slot, { key })), `llm-mask: ${slot}`);
     }
 
-export { SETTINGS_NS, inject, apply, MaskPage };
+export { SETTINGS_NS, inject, apply, MaskPage, MaskPanel };
