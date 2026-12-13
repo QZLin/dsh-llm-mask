@@ -39,7 +39,7 @@ function fail(message) {
   process.exit(1);
 }
 
-const token = readToken();
+const token = real ? readToken() : undefined;
 
 // Check the token before publishing, but do not let the check be a gate.
 // `/-/whoami` needs a token that may read the account, and a granular token
@@ -47,6 +47,7 @@ const token = readToken();
 // — so a refusal here is reported and the publish is attempted anyway. npm is
 // the real judge; this only saves the reader from npm's own message, which
 // never says which of the two npmrc settings is at fault.
+if (real) {
 const whoami = await fetch(`${REGISTRY}-/whoami`, { headers: { authorization: `Bearer ${token}` } });
 if (whoami.ok) {
   const { username } = await whoami.json();
@@ -59,6 +60,7 @@ if (whoami.ok) {
       '    npm login --registry=https://registry.npmjs.org/\n' +
       '  or edit the //registry.npmjs.org/:_authToken line in ~/.npmrc.',
   );
+}
 }
 console.log(`publish: ${pkg.name}@${pkg.version} -> ${REGISTRY}${real ? '' : ' (dry run)'}`);
 

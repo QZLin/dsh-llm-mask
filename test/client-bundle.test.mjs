@@ -1,156 +1,85 @@
-/**
- * Behavioural tests for the browser half, run with `node --test`.
- *
- * The bundle is hand-written in the loader's lazy-CJS factory format (the
- * `clientBundle` tsdown preset that normally emits it is not published), so the
- * things that could silently break are exactly the ones a build would have
- * caught: the registration protocol, the shape of what the factory exports, and
- * the slot registration that makes the page appear.
- *
- * The page is registered explicitly rather than left to a schema-reflecting
- * settings plane. `settings.describe` reports `autoGenerate` "for clients that
- * build pages from the schema", and the shipped clients do not — so a browser
- * half that registers nothing renders nothing, which is precisely the bug these
- * tests exist to keep out.
- */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+import fs from 'node:fs'
+import React from 'react'
+import Renderer, { act } from 'react-test-renderer'
+import yaml from 'js-yaml'
 
-/**
- * Execute the bundle the way the client module loader does and return what it
- * registered plus the exports its factory produced.
- *
- * @returns {{registered: object, exports: object, required: string[]}} the load
- *   call, its module, and the specifiers it required.
- */
-function loadBundle() {
-  const source = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
-  let registered
-  const sandbox = {
-    __ModuleLoader__: {
-      load: (row) => {
-        registered = row
-      },
-    },
-  }
-  // The bundle is a classic script whose only free variable is the loader
-  // facade; a Function wrapper is the smallest honest stand-in.
-  new Function('window', 'document', source)(sandbox, undefined)
-  assert.ok(registered !== undefined, 'the bundle must call window.__ModuleLoader__.load')
-  const required = []
-  const exports_ = registered.factory((specifier) => {
-    required.push(specifier)
-    // The page builds elements through React and the shared form primitives;
-    // the factory only reads these at render time, so inert stand-ins suffice.
-    if (specifier === 'react') {
-      return {
-        useState: (value) => [value, () => {}],
-        useCallback: (fn) => fn,
-        useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
-        createElement: () => ({}),
-      }
-    }
-    return {}
+function bundle() {
+  let result
+  vm.runInNewContext(fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
+    URL,
+    window: { __ModuleLoader__: { load(module) {
+      assert.equal(module.id, 'dsh-llm-mask')
+      result = module.factory(name => name === 'react' ? React : { SettingsForm: props => React.createElement('form', props, props.children) })
+    } } },
   })
-  return { registered, exports: exports_, required }
+  return result
 }
-
-test('the bundle registers under its package id', () => {
-  const { registered } = loadBundle()
-  assert.equal(registered.id, 'dsh-llm-agentrouter', 'the id must match the package name the Host scans')
+test('client mounts all existing settings slots using the shared config form', () => {
+  const client = bundle(); const registrations = []; const form = {}
+  client.apply({ effect(fn) { fn() }, configForms: { get(ns) { assert.equal(ns, 'llm-mask'); return form },
+    whileServed(names, fn) { assert.equal(names[0], 'llm-mask'); return fn() } },
+    slots: { inject(_, fn) { fn() }, register(options, component) { registrations.push({ options, component }) } } })
+  assert.equal(registrations.length, 3)
+  assert.equal(registrations[0].options.key, 'dsh-llm-mask')
+  assert.equal(registrations[1].options.key, 'dsh-llm-mask#llm-mask')
+  for (const registration of registrations) assert.equal(registration.options.inject().maskForm, form)
 })
-
-test('the browser half declares the services its page needs', () => {
-  const { exports } = loadBundle()
-  assert.deepEqual(
-    exports.inject,
-    ['slots', 'locale', 'configForms'],
-    'the page registers into a slot, reads copy from a dictionary, and binds the settings namespace',
-  )
-  assert.equal(typeof exports.apply, 'function')
+test('UI adds Gateway, Profile and User-Agent and saves atomic normal mutations', async () => {
+  const { MaskPage } = bundle(); const mutations = []
+  const form = { subscribe() { return () => {} }, getSnapshot() { return snapshot },
+    async mutate(ops, revision) { mutations.push({ ops, revision }); return true } }
+  const snapshot = { status: 'ready', value: { gateways: {}, profiles: {} }, writable: true, revision: 7 }
+  let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: form })) })
+  const button = text => render.root.findAllByType('button').find(b => b.children.join('') === text)
+  const edit = (label, value) => act(() => render.root.findByProps({ 'aria-label': label }).props.onChange({ target: { value } }))
+  act(() => button('Add Profile').props.onClick()); edit('Profile name', 'codex')
+  act(() => button('Add header').props.onClick()); edit('Header value', 'codex_cli_rs/0.x')
+  act(() => button('Add Gateway').props.onClick()); edit('Gateway name', 'codex'); edit('Gateway origin', 'https://gateway.example.com')
+  edit('Client Profile', 'codex'); edit('Remove headers', 'x-remove\nX-Other')
+  await act(async () => render.root.findByType('form').props.onSave())
+  const saved = JSON.parse(JSON.stringify(mutations[0]))
+  assert.equal(saved.revision, 7)
+  assert.deepEqual(saved.ops[0], { op: 'set', path: ['gateways'], value: { codex: { origin: 'https://gateway.example.com', profile: 'codex' } } })
+  assert.deepEqual(saved.ops[1].value.codex, { headers: { 'user-agent': 'codex_cli_rs/0.x' }, removeHeaders: ['x-remove', 'X-Other'] })
+  assert.equal(render.root.findByType('form').props.state.dirty, false)
+  act(() => render.unmount())
 })
-
-test('the browser half requires the render primitives', () => {
-  const { required } = loadBundle()
-  assert.ok(required.includes('react'), 'the page builds elements through React')
-  assert.ok(
-    required.includes('@deepseek-ai/dsh-client-ui-primitives'),
-    'the shared settings form and its controls come from the primitives package',
-  )
+test('read-only UI disables configuration controls', () => {
+  const { MaskPage } = bundle(); const snapshot = { status: 'ready', value: {}, writable: false }
+  let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: {
+    subscribe() { return () => {} }, getSnapshot() { return snapshot },
+  } })) })
+  assert.equal(render.root.findByType('form').props.state.writable, false)
+  assert.ok(render.root.findAllByType('button').every(b => b.props.disabled))
+  act(() => render.unmount())
 })
-
-test('apply registers the page into every slot a bundle page can mount it in', () => {
-  const { exports } = loadBundle()
-  const registered = []
-  const injected = []
-  const watched = []
-  const ctx = {
-    effect: (fn) => {
-      const dispose = fn()
-      return typeof dispose === 'function' ? dispose : () => {}
-    },
-    locale: {
-      register: () => () => {},
-      bind: () => (key) => key,
-    },
-    configForms: {
-      get: () => ({ getSnapshot: () => ({ status: 'loading' }), subscribe: () => () => {}, mutate: async () => true }),
-      whileServed: (namespaces, register) => {
-        watched.push(...namespaces)
-        // Serve the namespace, as a mounted Host half does.
-        const dispose = register(new Set(namespaces))
-        return typeof dispose === 'function' ? dispose : () => {}
-      },
-    },
-    slots: {
-      inject: (name, fn) => {
-        injected.push(name)
-        return fn()
-      },
-      register: (options, component) => {
-        registered.push({ options, component })
-        return () => {}
-      },
-    },
-  }
-
-  exports.apply(ctx)
-
-  assert.deepEqual(
-    [...new Set(watched)],
-    [exports.SETTINGS_NS],
-    'every page follows the namespace the Host half registers',
-  )
-  assert.deepEqual(
-    registered.map((r) => r.options.name).sort(),
-    ['plugins.bundle.config', 'plugins.item', 'plugins.row.config'],
-    'the bundle page, the component row page, and the Official-group card are all covered',
-  )
-  for (const row of registered) {
-    assert.equal(typeof row.component, 'function', `${row.options.name} renders a component`)
-    assert.equal(typeof row.options.inject, 'function', `${row.options.name} injects the form controller`)
-  }
-
-  // The bundle page is keyed by the bundle's package name and the row page by
-  // `<bundle>#<rowId>`; both spellings come from the installed bundle, so a
-  // rename in package.json or the patch must be mirrored here.
-  const bundle = registered.find((r) => r.options.name === 'plugins.bundle.config')
-  const row = registered.find((r) => r.options.name === 'plugins.row.config')
-  assert.equal(bundle.options.key, 'dsh-llm-agentrouter')
-  assert.equal(row.options.key, 'dsh-llm-agentrouter#llm-agentrouter')
-
-  // `plugins.bundle.config` receives no `form` argument from the page, so the
-  // controller must arrive through the injection instead.
-  const props = bundle.options.inject('dsh-llm-agentrouter')
-  assert.equal(typeof props.agentRouterForm.getSnapshot, 'function', 'the injected controller is a settings form')
+test('bundle patch registers only llm-mask and package identity agrees', () => {
+  const patch = yaml.load(fs.readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8'))
+  assert.equal(patch.length, 1); assert.equal(patch[0].insert[0].id, 'llm-mask'); assert.equal(patch[0].insert[0].name, 'dsh-llm-mask')
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).name, 'dsh-llm-mask')
 })
-
-test('the browser half addresses the namespace the Host half registers', () => {
-  const { exports } = loadBundle()
-  assert.equal(
-    exports.SETTINGS_NS,
-    'llm-agentrouter',
-    'diagnostics and the bundle patch must name the same namespace',
-  )
+test('invalid UI Gateway is retained and never submitted', async () => {
+  const { MaskPage } = bundle(); let submitted = false
+  const snapshot = { status: 'ready', value: { gateways: {}, profiles: {} }, writable: true, revision: 1 }
+  const form = { subscribe() { return () => {} }, getSnapshot() { return snapshot }, async mutate() { submitted = true } }
+  let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: form })) })
+  act(() => render.root.findAllByType('button').find(b => b.children[0] === 'Add Gateway').props.onClick())
+  act(() => render.root.findByProps({ 'aria-label': 'Gateway name' }).props.onChange({ target: { value: 'foo.bar' } }))
+  await act(async () => render.root.findByType('form').props.onSave())
+  assert.equal(submitted, false); assert.equal(render.root.findByType('form').props.state.dirty, true)
+  assert.equal(render.root.findByType('form').props.state.failed, true)
+  act(() => render.unmount())
+})
+test('YAML settings have the same Gateway and Profile semantics', async () => {
+  const { Config, fenceFetch } = await import('../lib/index.js')
+  const document = yaml.load('gateways:\n  codex:\n    origin: https://example.com\n    profile: cli\nprofiles:\n  cli:\n    headers:\n      User-Agent: cli/1\n    removeHeaders: [x-remove]\n')
+  const config = Config(document); let seen
+  const wrapped = fenceFetch((url, init) => { seen = { url, init }; return Promise.resolve(new Response()) }, () => config)
+  await wrapped('https://codex.internal/v1', { headers: { 'user-agent': 'harness', 'x-remove': 'remove' } })
+  assert.equal(seen.url.href, 'https://example.com/v1'); assert.equal(seen.init.headers.get('user-agent'), 'cli/1')
+  assert.equal(seen.init.headers.has('x-remove'), false)
+  assert.throws(() => yaml.load('gateways:\n  codex: {}\n  codex: {}\n'), /duplicated mapping key/)
 })

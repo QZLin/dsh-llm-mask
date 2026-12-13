@@ -1,19 +1,19 @@
 {
-  "name": "dsh-llm-agentrouter",
+  "name": "dsh-llm-mask",
   "version": "2.8.0",
-  "description": "DeepSeek Harness bundle: the AgentRouter relay as one pi-ai route with a domestic/international endpoint switch in Settings, plus the outbound request compatibility the relay requires.",
+  "description": "DeepSeek Harness virtual Gateway routing and final HTTP client impersonation",
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",
     "cordis",
     "llm",
-    "agentrouter"
+    "gateway"
   ],
-  "homepage": "https://github.com/aqiu817/dsh-llm-agentrouter#readme",
-  "bugs": "https://github.com/aqiu817/dsh-llm-agentrouter/issues",
+  "homepage": "https://github.com/QZLin/dsh-llm-mask#readme",
+  "bugs": "https://github.com/QZLin/dsh-llm-mask/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/aqiu817/dsh-llm-agentrouter.git"
+    "url": "git+https://github.com/QZLin/dsh-llm-mask.git"
   },
   "license": "MIT",
   "author": "aqiu817 (https://github.com/aqiu817)",
@@ -44,10 +44,11 @@
     "README.md"
   ],
   "scripts": {
-    "gen-route": "node scripts/gen-route.mjs",
     "publish:dry": "node scripts/publish.mjs",
     "publish:npm": "node scripts/publish.mjs --real",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "build": "node --check lib/index.js && node --check lib/client.js",
+    "test:clash": "node scripts/clash-smoke.mjs"
   },
   "engines": {
     "node": ">=22"
