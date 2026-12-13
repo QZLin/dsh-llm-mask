@@ -12,3 +12,4 @@
 {"kind":"event","at":"2026-12-13T23:48:11.799Z","event":{"type":"check.done","result":{"check":"web","outcome":"pass","fingerprint":"","detail":"dsh web: http://127.0.0.1:37903/?token=<redacted>\n"}}}
 {"kind":"event","at":"2026-12-13T23:48:11.880Z","event":{"type":"tree.inspected","changed":true,"files":2}}
 {"kind":"event","at":"2026-12-13T23:48:15.739Z","event":{"type":"proposal.published","proposal":{"branch":"dsh-migrate/proposal","headSha":"5aae405418a2a92cca411fe988edba571c0cce94","issue":{"number":1,"url":"https://github.com/QZLin/dsh-llm-mask/issues/1"},"pullRequest":{"number":2,"url":"https://github.com/QZLin/dsh-llm-mask/pull/2"},"draft":false}}}
+{"kind":"event","at":"2026-12-13T23:48:19.775Z","event":{"type":"pull-request.closed","number":2,"merged":true}}
