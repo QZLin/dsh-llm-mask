@@ -8,13 +8,13 @@ pi-ai prepares the request and Harness adds attribution headers first. LLM Mask 
 
 ## Installation and development
 
-Install the `dsh-llm-mask` npm bundle through Harness's plugin manager. The bundle inserts one host entry: package/bundle/browser module `dsh-llm-mask`, host entry and settings namespace `llm-mask`. It installs no provider override.
+Install the `dsh-llm-mask` package bundle through Harness's plugin manager. The bundle inserts one host entry: package/bundle/browser module `dsh-llm-mask`, host entry and settings namespace `llm-mask`. It installs no provider override.
 
 ```sh
-npm ci
-npm run build
-npm test
-npm pack --dry-run
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm test
+pnpm pack --dry-run
 ```
 
 The project remains JavaScript ESM. The build bundles the JavaScript UI source under `client/` into `lib/client.js` using esbuild and checks all shipped JavaScript modules. Host modules require no compilation and no runtime dependency on dsh-custom-header.
@@ -198,7 +198,7 @@ Routing replaces the virtual origin before captured Fetch is invoked, so network
 Tests exercise the active native global dispatcher with a local mock and verify that it receives the real Gateway hostname. An optional smoke test can mount a separately built accounting installation with its HTTP proxy policy package available:
 
 ```sh
-DSH_TRAFFIC_ACCOUNTING_DIR=/absolute/path/to/built/installation npm run test:accounting
+DSH_TRAFFIC_ACCOUNTING_DIR=/absolute/path/to/built/installation pnpm run test:accounting
 ```
 
 The fixture uses local servers and a stub Cordis context; a full Harness desktop deployment and live external Gateway acceptance require deployment-level validation.

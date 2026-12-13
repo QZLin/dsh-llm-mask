@@ -46,11 +46,12 @@
   ],
   "scripts": {
     "publish:dry": "node scripts/publish.mjs",
-    "publish:npm": "node scripts/publish.mjs --real",
+    "publish:pnpm": "node scripts/publish.mjs --real",
     "test": "node --test test/*.test.mjs",
     "build": "node scripts/build.mjs",
     "test:accounting": "node scripts/accounting-smoke.mjs"
   },
+  "packageManager": "pnpm@12.16.1",
   "engines": {
     "node": ">=22"
   },

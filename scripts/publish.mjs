@@ -3,7 +3,7 @@
  * Publish the package to npmjs, bypassing the machine's read-only mirror.
  *
  * The global `registry` in ~/.npmrc points at registry.npmmirror.com, which is
- * a read-only mirror: `npm publish` against it fails even with a valid token.
+ * a read-only mirror: `pnpm publish` against it fails even with a valid token.
  * The npmjs token lives in the same file under
  * `//registry.npmjs.org/:_authToken`, so the publish has to name the real
  * registry explicitly rather than inherit the default.
@@ -44,8 +44,8 @@ const token = real ? readToken() : undefined;
 // Check the token before publishing, but do not let the check be a gate.
 // `/-/whoami` needs a token that may read the account, and a granular token
 // scoped to publish is refused there with a 401 even though it publishes fine
-// — so a refusal here is reported and the publish is attempted anyway. npm is
-// the real judge; this only saves the reader from npm's own message, which
+// — so a refusal here is reported and the publish is attempted anyway. pnpm is
+// the real judge; this only saves the reader from pnpm's own message, which
 // never says which of the two npmrc settings is at fault.
 if (real) {
 const whoami = await fetch(`${REGISTRY}-/whoami`, { headers: { authorization: `Bearer ${token}` } });
@@ -57,26 +57,26 @@ if (whoami.ok) {
     `publish: could not verify the token — /-/whoami answered ${whoami.status}.\n` +
       '  A granular token scoped to publish is refused there too, so this is not\n' +
       '  proof the token is dead. If the publish below is rejected, replace it:\n' +
-      '    npm login --registry=https://registry.npmjs.org/\n' +
+      '    pnpm login --registry=https://registry.npmjs.org/\n' +
       '  or edit the //registry.npmjs.org/:_authToken line in ~/.npmrc.',
   );
 }
 }
 console.log(`publish: ${pkg.name}@${pkg.version} -> ${REGISTRY}${real ? '' : ' (dry run)'}`);
 
-// `--registry` beats the mirror in ~/.npmrc; without it npm would try to
+// `--registry` beats the mirror in ~/.npmrc; without it pnpm would try to
 // publish to the mirror and fail on a read-only registry.
 const args = ['publish', `--registry=${REGISTRY}`];
-if (!real) args.push('--dry-run');
-// npm ships as `npm.cmd` on Windows, which cannot be launched by execFile
+if (!real) args.push('--dry-run', '--no-git-checks');
+// pnpm ships as `pnpm.cmd` on Windows, which cannot be launched by execFile
 // without a shell; going through cmd.exe keeps the args array un-concatenated,
 // where `shell: true` would join them into one string (DEP0190).
 const [file, argv] = process.platform === 'win32'
-  ? [process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'npm', ...args]]
-  : ['npm', args];
+  ? [process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'pnpm', ...args]]
+  : ['pnpm', args];
 try {
   execFileSync(file, argv, { stdio: 'inherit' });
 } catch {
-  fail('npm publish failed');
+  fail('pnpm publish failed');
 }
 if (!real) console.log('publish: dry run complete; re-run with --real to publish');
