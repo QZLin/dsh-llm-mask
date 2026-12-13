@@ -245,6 +245,8 @@ A later third-party wrapper can still deliberately change headers or network pol
 
 Migration is explicit; credentials, provider choices and network assumptions are not inferred or injected automatically.
 
-## Attribution
+## Special thanks
 
-Original project copyright and MIT license are preserved in LICENSE. Adapted dsh-custom-header code is Copyright (c) 2026 Asaiuta, MIT licensed. The shared Pipeline also retains attribution to its vendored `@aizigao/pi-fetch-pipeline` source. Full applicable notices are shipped in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- aqiu817 dsh-llm-agentrouter <https://github.com/aqiu817/dsh-llm-agentrouter>
+- Asaiuta dsh-custom-header <https://github.com/Asaiuta/dsh-custom-header>
+- aizigao pi-fetch-pipeline <https://github.com/aizigao/pi-fetch-pipeline>
