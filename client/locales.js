@@ -56,7 +56,19 @@ export const en = {
   "Settings were rejected.": "Settings were rejected.",
   "Save": "Save",
   "Saving\u2026": "Saving\u2026",
-  "Fill missing tool required arrays (JSON string bodies only)": "Fill missing tool required arrays (JSON string bodies only)"
+  "Fill missing tool required arrays (JSON string bodies only)": "Fill missing tool required arrays (JSON string bodies only)",
+  "Route virtual hosts to Gateway origins.": "Route virtual hosts to Gateway origins.",
+  "Choose a client identity for each Gateway.": "Choose a client identity for each Gateway.",
+  "Compatibility": "Compatibility",
+  "Actions": "Actions",
+  "Tool schema": "Tool schema",
+  "No Gateways configured.": "No Gateways configured.",
+  "No Client Profiles configured.": "No Client Profiles configured.",
+  "Header rules": "Header rules",
+  "Removed headers": "Removed headers",
+  "URL rules": "URL rules",
+  "Profile options": "Profile options",
+  "Custom headers": "Custom headers"
 }
 export const zh = {
   "LLM Mask": "LLM \u8bf7\u6c42\u4f2a\u88c5",
@@ -115,7 +127,19 @@ export const zh = {
   "Settings were rejected.": "\u8bbe\u7f6e\u672a\u88ab\u63a5\u53d7\u3002",
   "Save": "\u4fdd\u5b58",
   "Saving\u2026": "\u6b63\u5728\u4fdd\u5b58\u2026",
-  "Fill missing tool required arrays (JSON string bodies only)": "\u8865\u5168\u5de5\u5177 required \u6570\u7ec4\uff08\u4ec5 JSON \u5b57\u7b26\u4e32\u8bf7\u6c42\u4f53\uff09"
+  "Fill missing tool required arrays (JSON string bodies only)": "\u8865\u5168\u5de5\u5177 required \u6570\u7ec4\uff08\u4ec5 JSON \u5b57\u7b26\u4e32\u8bf7\u6c42\u4f53\uff09",
+  "Route virtual hosts to Gateway origins.": "\u5c06\u865a\u62df\u4e3b\u673a\u6620\u5c04\u5230\u7f51\u5173\u6e90\u5730\u5740\u3002",
+  "Choose a client identity for each Gateway.": "\u4e3a\u6bcf\u4e2a\u7f51\u5173\u9009\u62e9\u5ba2\u6237\u7aef\u8eab\u4efd\u3002",
+  "Compatibility": "\u517c\u5bb9\u8bbe\u7f6e",
+  "Actions": "\u64cd\u4f5c",
+  "Tool schema": "\u5de5\u5177 Schema",
+  "No Gateways configured.": "\u5c1a\u672a\u914d\u7f6e\u7f51\u5173\u3002",
+  "No Client Profiles configured.": "\u5c1a\u672a\u914d\u7f6e\u5ba2\u6237\u7aef\u8eab\u4efd\u3002",
+  "Header rules": "\u8bf7\u6c42\u5934\u89c4\u5219",
+  "Removed headers": "\u79fb\u9664\u7684\u8bf7\u6c42\u5934",
+  "URL rules": "URL \u89c4\u5219",
+  "Profile options": "\u914d\u7f6e\u8be6\u60c5",
+  "Custom headers": "\u81ea\u5b9a\u4e49\u8bf7\u6c42\u5934"
 }
 export const localeKey = key => key.toLowerCase().replace(/[^a-z0-9]+/g, '_')
 export const localeDictionary = dictionary => Object.fromEntries(Object.entries(dictionary).map(([key, value]) => [localeKey(key), value]))

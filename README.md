@@ -165,9 +165,9 @@ Bodies retain original bytes when no transformation changes them. Changed bodies
 
 Open **LLM Mask** directly from the left sidebar, or choose it in the Settings panel navigation. The same form remains available on the bundle settings page and component row configuration. English and Chinese locale dictionaries and a responsive layout are included.
 
-**Gateways** supports adding/removing aliases, editing origins, displaying the generated `.internal` hostname, selecting a Profile and toggling `requiredArray`.
+**Gateways** uses a compact table with alias, origin, Client Profile, compatibility and action columns. Each alias shows its generated `.internal` hostname. The table adapts to stacked rows in narrow settings panes.
 
-**Client Profiles** supports adding/removing named profiles, selecting a scenario/preset, editing the relevant version fields, Claude system mode, auto fallback and opencode options. **Advanced compatibility** contains custom header rows, removal lists, additional overrides and path/query rule rows.
+**Client Profiles** uses a separate list of client masks. Each row exposes the name, preset, rule counts and removal action. Expand **Profile options** to edit versions, Claude system mode, auto fallback, opencode options and custom headers. **Advanced compatibility** contains additional overrides and path/query rules. Both sections have their own add controls and empty states.
 
 All changes are drafts until Save submits both dictionaries with the current configuration revision. Rejected writes keep the draft. Read-only deployments disable editing and saving. Direct YAML edits have the same validation and runtime semantics.
 

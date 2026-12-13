@@ -216,3 +216,26 @@ test('sidebar form moves from loading to editable after wire-schema decoding and
   assert.equal(writes[0].ops[0].value.cli.origin, 'https://gateway.example.com')
   act(() => render.unmount()); assert.equal(listeners.size, 0)
 })
+test('Gateway table and Mask list retain separate rows and disable populated read-only editors', () => {
+  const { MaskPage } = bundle()
+  const snapshot = { status: 'ready', writable: false, value: {
+    gateways: { codex: { origin: 'https://gateway.example', profile: 'cli' }, plain: { origin: 'https://plain.example' } },
+    profiles: { cli: { preset: 'claude_code_messages', headers: { 'user-agent': 'custom' }, removeHeaders: ['x-remove'],
+      extraHeaders: { originator: 'cli' }, urlRewrites: { '/old': '/v1/messages' } } },
+  } }
+  let render
+  act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: {
+    subscribe() { return () => {} }, getSnapshot() { return snapshot },
+  } })) })
+  const gateways = render.root.findByProps({ className: 'llmMask-gateways' })
+  const masks = render.root.findByProps({ className: 'llmMask-masks' })
+  assert.equal(gateways.findByType('tbody').findAllByType('tr').length, 2)
+  assert.equal(gateways.findAllByType('th').length, 5)
+  assert.equal(masks.findByType('ul').findAllByType('li').length, 1)
+  assert.equal(masks.findByProps({ className: 'llmMask-rule-counts' }).findAllByType('span')[0].children[0], '2 Header rules')
+  for (const type of ['input', 'select', 'textarea', 'button'])
+    assert.ok(render.root.findAllByType(type).every(control => control.props.disabled === true), type)
+  assert.equal(gateways.props['aria-labelledby'], gateways.findByType('h2').props.id)
+  assert.equal(masks.props['aria-labelledby'], masks.findByType('h2').props.id)
+  act(() => render.unmount())
+})

@@ -13,6 +13,9 @@ import { mountStyles } from './styles.js'
         React.useCallback(listener => maskForm.subscribe(listener), [maskForm]),
         () => maskForm.getSnapshot(),
       );
+      const sectionId = React.useId();
+      const gatewaysTitle = `${sectionId}-gateways`;
+      const masksTitle = `${sectionId}-masks`;
       const [draft, setDraft] = React.useState(null);
       const [saving, setSaving] = React.useState(false);
       const [error, setError] = React.useState('');
@@ -35,7 +38,7 @@ import { mountStyles } from './styles.js'
       });
       const remove = (section, index) => stage({ ...value, [section]: value[section].filter((_, i) => i !== index) });
       const add = (section, row) => stage({ ...value, [section]: [...value[section], row] });
-      const input = (label, val, onChange) => h('label', {}, t(label), h('input', {
+      const input = (label, val, onChange) => h('label', {}, h('span', { className: 'llmMask-label' }, t(label)), h('input', {
         'aria-label': label, value: val ?? '', disabled, onChange: e => onChange(e.target.value),
       }));
       const save = async () => {
@@ -83,41 +86,73 @@ import { mountStyles } from './styles.js'
           saving, failed: Boolean(error) }, onSave: save,
         onDiscard: () => { setDraft(null); setError(''); },
       },
-      h('h3', {}, t('Gateways')),
-      ...value.gateways.map((row, i) => h('fieldset', { key: i, disabled },
-        input('Gateway name', row.name, name => update('gateways', i, { name })),
-        h('p', {}, `${row.name || 'name'}.internal`),
-        input('Gateway origin', row.origin, origin => update('gateways', i, { origin })),
-        h('label', {}, t('Client Profile'), h('select', { 'aria-label': 'Client Profile', value: row.profile ?? '',
-          onChange: e => update('gateways', i, { profile: e.target.value }) },
-          h('option', { value: '' }, t('None')),
-          ...value.profiles.map(p => h('option', { key: p.name, value: p.name }, p.name)))),
-        h('label', {}, h('input', { 'aria-label': 'Gateway requiredArray', type: 'checkbox', checked: row.compatibility?.requiredArray === true,
-          onChange: e => update('gateways', i, { compatibility: { requiredArray: e.target.checked } }) }),
-          t('Fill missing tool required arrays (JSON string bodies only)')),
-        h('button', { type: 'button', onClick: () => remove('gateways', i) }, t('Remove Gateway')))),
-      h('button', { type: 'button', disabled, onClick: () => add('gateways', { name: '', origin: '', profile: '' }) }, t('Add Gateway')),
-      h('h3', {}, t('Client Profiles')),
-      h('p', {}, t('Application headers only. Keep credentials in your existing provider.')),
-      ...value.profiles.map((row, i) => h('fieldset', { key: i, disabled },
-        input('Profile name', row.name, name => update('profiles', i, { name })),
-        ...profileFields(row, i, update, disabled, t),
-        h('details', {}, h('summary', {}, t('Advanced compatibility')),
-        ...row.headers.map((header, j) => h('div', { key: j },
-          input('Header name', header.key, key => update('profiles', i, {
-            headers: row.headers.map((x, k) => k === j ? { ...x, key } : x) })),
-          input('Header value', header.value, val => update('profiles', i, {
-            headers: row.headers.map((x, k) => k === j ? { ...x, value: val } : x) })),
-          h('button', { type: 'button', onClick: () => update('profiles', i, {
-            headers: row.headers.filter((_, k) => k !== j) }) }, t('Remove header')))),
-        h('button', { type: 'button', onClick: () => update('profiles', i, {
-          headers: [...row.headers, { key: 'user-agent', value: '' }] }) }, t('Add header')),
-        h('label', {}, t('Remove headers (one per line)'), h('textarea', {
-          'aria-label': 'Remove headers', value: row.removeHeaders,
-          onChange: e => update('profiles', i, { removeHeaders: e.target.value }) })),
-        ...advancedFields(row, i, update, disabled, t)),
-        h('button', { type: 'button', onClick: () => remove('profiles', i) }, t('Remove Profile')))),
-      h('button', { type: 'button', disabled, onClick: () => add('profiles', { name: '', headers: [], removeHeaders: '' }) }, t('Add Profile')),
+      h('section', { className: 'llmMask-gateways', 'aria-labelledby': gatewaysTitle },
+        h('header', { className: 'llmMask-section-head' },
+          h('div', {}, h('h2', { id: gatewaysTitle }, t('Gateways'),
+            h('span', { className: 'llmMask-count' }, value.gateways.length)),
+            h('p', {}, t('Route virtual hosts to Gateway origins.'))),
+          h('button', { type: 'button', disabled, onClick: () => add('gateways', { name: '', origin: '', profile: '' }) }, t('Add Gateway'))),
+        h('div', { className: 'llmMask-table-wrap' }, h('table', { className: 'llmMask-table', 'aria-label': t('Gateways') },
+          h('thead', {}, h('tr', {}, ...['Gateway name', 'Gateway origin', 'Client Profile', 'Compatibility', 'Actions'].map(label =>
+            h('th', { key: label, scope: 'col' }, t(label))))),
+          h('tbody', {}, value.gateways.length === 0
+            ? h('tr', {}, h('td', { colSpan: 5, className: 'llmMask-empty' }, t('No Gateways configured.')))
+            : value.gateways.map((row, i) => h('tr', { key: i },
+              h('td', { 'data-label': t('Gateway name') },
+                input('Gateway name', row.name, name => update('gateways', i, { name })),
+                h('code', { className: 'llmMask-virtual-host' }, `${row.name || 'name'}.internal`)),
+              h('td', { 'data-label': t('Gateway origin') }, input('Gateway origin', row.origin, origin => update('gateways', i, { origin }))),
+              h('td', { 'data-label': t('Client Profile') }, h('label', {},
+                h('span', { className: 'llmMask-label' }, t('Client Profile')),
+                h('select', { 'aria-label': 'Client Profile', disabled, value: row.profile ?? '',
+                  onChange: e => update('gateways', i, { profile: e.target.value }) },
+                  h('option', { value: '' }, t('None')),
+                  ...value.profiles.map((profile, index) => h('option', { key: index, value: profile.name }, profile.name))))),
+              h('td', { 'data-label': t('Compatibility') }, h('label', { className: 'llmMask-check',
+                title: t('Fill missing tool required arrays (JSON string bodies only)') },
+                h('input', { 'aria-label': 'Gateway requiredArray', type: 'checkbox', disabled,
+                  checked: row.compatibility?.requiredArray === true,
+                  onChange: e => update('gateways', i, { compatibility: { requiredArray: e.target.checked } }) }), t('Tool schema'))),
+              h('td', { 'data-label': t('Actions'), className: 'llmMask-actions' }, h('button', { type: 'button', disabled,
+                className: 'llmMask-remove', onClick: () => remove('gateways', i) }, t('Remove Gateway'))))))))),
+      h('section', { className: 'llmMask-masks', 'aria-labelledby': masksTitle },
+        h('header', { className: 'llmMask-section-head' },
+          h('div', {}, h('h2', { id: masksTitle }, t('Client Profiles'),
+            h('span', { className: 'llmMask-count' }, value.profiles.length)),
+            h('p', {}, t('Choose a client identity for each Gateway.'))),
+          h('button', { type: 'button', disabled, onClick: () => add('profiles', { name: '', headers: [], removeHeaders: '' }) }, t('Add Profile'))),
+        value.profiles.length === 0 ? h('p', { className: 'llmMask-empty' }, t('No Client Profiles configured.')) : null,
+        h('ul', { className: 'llmMask-mask-list' }, ...value.profiles.map((row, i) => {
+          const fields = profileFields(row, i, update, disabled, t);
+          const removed = row.removeHeaders.split('\n').filter(key => key.trim()).length;
+          return h('li', { key: i, className: 'llmMask-mask-item' },
+            h('div', { className: 'llmMask-mask-head' },
+              input('Profile name', row.name, name => update('profiles', i, { name })), fields[0],
+              h('div', { className: 'llmMask-rule-counts' },
+                h('span', {}, `${row.headers.length + (row.extraHeaders?.length ?? 0)} ${t('Header rules')}`),
+                h('span', {}, `${removed} ${t('Removed headers')}`),
+                h('span', {}, `${row.urlRewrites?.length ?? 0} ${t('URL rules')}`)),
+              h('button', { type: 'button', disabled, className: 'llmMask-remove',
+                onClick: () => remove('profiles', i) }, t('Remove Profile'))),
+            h('details', { className: 'llmMask-profile-options' }, h('summary', {}, t('Profile options')),
+              h('div', { className: 'llmMask-identity-fields' }, ...fields.slice(1)),
+              h('h4', {}, t('Custom headers')),
+              h('p', { className: 'llmMask-hint' }, t('Application headers only. Keep credentials in your existing provider.')),
+              ...row.headers.map((header, j) => h('div', { key: j, className: 'llmMask-header-row' },
+                input('Header name', header.key, key => update('profiles', i, {
+                  headers: row.headers.map((x, k) => k === j ? { ...x, key } : x) })),
+                input('Header value', header.value, val => update('profiles', i, {
+                  headers: row.headers.map((x, k) => k === j ? { ...x, value: val } : x) })),
+                h('button', { type: 'button', disabled, className: 'llmMask-remove', onClick: () => update('profiles', i, {
+                  headers: row.headers.filter((_, k) => k !== j) }) }, t('Remove header')))),
+              h('button', { type: 'button', disabled, onClick: () => update('profiles', i, {
+                headers: [...row.headers, { key: 'user-agent', value: '' }] }) }, t('Add header')),
+              h('label', { className: 'llmMask-removals' }, t('Remove headers (one per line)'), h('textarea', {
+                'aria-label': 'Remove headers', disabled, rows: 3, value: row.removeHeaders,
+                onChange: e => update('profiles', i, { removeHeaders: e.target.value }) })),
+              h('details', { className: 'llmMask-advanced' }, h('summary', {}, t('Advanced compatibility')),
+                ...advancedFields(row, i, update, disabled, t))));
+        }))),
       error && h('p', { role: 'alert' }, error)));
     }
     function MaskPanel(props) {
