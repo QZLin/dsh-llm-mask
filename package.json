@@ -1,7 +1,7 @@
 {
   "name": "dsh-llm-mask",
-  "version": "2.8.0",
-  "description": "DeepSeek Harness virtual Gateway routing and final HTTP client impersonation",
+  "version": "3.0.0",
+  "description": "DeepSeek Harness Gateway routing, session-aware client identity presets and HTTP request compatibility",
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",
@@ -41,14 +41,15 @@
     "lib/",
     "cordis.patch.yml",
     "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "README.md"
   ],
   "scripts": {
     "publish:dry": "node scripts/publish.mjs",
     "publish:npm": "node scripts/publish.mjs --real",
     "test": "node --test test/*.test.mjs",
-    "build": "node --check lib/index.js && node --check lib/client.js",
-    "test:clash": "node scripts/clash-smoke.mjs"
+    "build": "node scripts/build.mjs",
+    "test:accounting": "node scripts/accounting-smoke.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -67,7 +68,8 @@
   },
   "devDependencies": {
     "@deepseek-ai/schemastery": "^3.18.4",
-    "js-yaml": "4.1.0",
+    "esbuild": "^0.25.12",
+    "js-yaml": "4.3.3",
     "react": "18.3.1",
     "react-test-renderer": "18.3.1"
   }

@@ -9,7 +9,7 @@ import yaml from 'js-yaml'
 function bundle() {
   let result
   vm.runInNewContext(fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    URL,
+    URL, Headers,
     window: { __ModuleLoader__: { load(module) {
       assert.equal(module.id, 'dsh-llm-mask')
       result = module.factory(name => name === 'react' ? React : { SettingsForm: props => React.createElement('form', props, props.children) })
@@ -82,4 +82,70 @@ test('YAML settings have the same Gateway and Profile semantics', async () => {
   assert.equal(seen.url.href, 'https://example.com/v1'); assert.equal(seen.init.headers.get('user-agent'), 'cli/1')
   assert.equal(seen.init.headers.has('x-remove'), false)
   assert.throws(() => yaml.load('gateways:\n  codex: {}\n  codex: {}\n'), /duplicated mapping key/)
+})
+test('UI saves preset options, additional overrides and URL rules using the current revision', async () => {
+  const { MaskPage } = bundle(); const mutations = []
+  const snapshot = { status: 'ready', value: { gateways: { cli: { origin: 'https://gateway.example', profile: 'cli' } }, profiles: { cli: {} } }, writable: true, revision: 11 }
+  const form = { subscribe() { return () => {} }, getSnapshot() { return snapshot }, async mutate(ops, revision) { mutations.push({ ops, revision }); return true } }
+  let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: form })) })
+  const edit = (label, value) => act(() => render.root.findByProps({ 'aria-label': label }).props.onChange({ target: { value } }))
+  const click = text => act(() => render.root.findAllByType('button').find(b => b.children[0] === text).props.onClick())
+  edit('Identity preset', 'claude_code_messages'); edit('Claude CLI version', '2.9.0'); edit('Claude system block', 'billing')
+  click('Add additional header'); edit('Additional header name', 'originator'); edit('Additional header value', 'custom')
+  click('Add URL rule'); edit('Path pattern', '/old'); edit('Replacement path', '/v1/messages'); edit('Append query', 'beta=true')
+  await act(async () => render.root.findByType('form').props.onSave())
+  const saved = JSON.parse(JSON.stringify(mutations[0])); assert.equal(saved.revision, 11)
+  const profile = saved.ops[1].value.cli; assert.equal(profile.preset, 'claude_code_messages'); assert.equal(profile.claudeCliVersion, '2.9.0')
+  assert.equal(profile.claudeSystemBlock, 'billing'); assert.deepEqual(profile.extraHeaders, { originator: 'custom' })
+  assert.deepEqual(profile.urlRewrites, { '/old': { path: '/v1/messages', appendQuery: 'beta=true' } })
+  act(() => render.unmount())
+})
+test('removing a referenced Profile rejects the save and retains the draft', async () => {
+  const { MaskPage } = bundle(); let writes = 0
+  const snapshot = { status: 'ready', value: { gateways: { cli: { origin: 'https://gateway.example', profile: 'cli' } }, profiles: { cli: {} } }, writable: true, revision: 1 }
+  let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: { subscribe() { return () => {} }, getSnapshot() { return snapshot }, async mutate() { writes++ } } })) })
+  act(() => render.root.findAllByType('button').find(b => b.children[0] === 'Remove Profile').props.onClick())
+  await act(async () => render.root.findByType('form').props.onSave())
+  assert.equal(writes, 0); assert.equal(render.root.findByType('form').props.state.dirty, true)
+  assert.equal(render.root.findByType('form').props.state.failed, true); act(() => render.unmount())
+})
+test('server rejection retains profile edits and Gateway removal is saved', async () => {
+  const { MaskPage } = bundle(); let accepted = false; const writes = []
+  const snapshot = { status: 'ready', value: { gateways: { cli: { origin: 'https://gateway.example' } }, profiles: { cli: {} } }, writable: true, revision: 3 }
+  let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: { subscribe() { return () => {} }, getSnapshot() { return snapshot }, async mutate(ops, revision) { writes.push({ ops, revision }); return accepted } } })) })
+  act(() => render.root.findByProps({ 'aria-label': 'Identity preset' }).props.onChange({ target: { value: 'opencode_zen' } }))
+  await act(async () => render.root.findByType('form').props.onSave())
+  assert.equal(render.root.findByType('form').props.state.dirty, true)
+  assert.equal(render.root.findByProps({ 'aria-label': 'Identity preset' }).props.value, 'opencode_zen')
+  accepted = true
+  act(() => render.root.findAllByType('button').find(b => b.children[0] === 'Remove Gateway').props.onClick())
+  await act(async () => render.root.findByType('form').props.onSave())
+  assert.deepEqual(JSON.parse(JSON.stringify(writes.at(-1).ops[0].value)), {})
+  act(() => render.unmount())
+})
+test('default configuration is empty and safe', async () => {
+  const { Config, validateConfig } = await import('../lib/index.js')
+  assert.equal(validateConfig(Config({})).size, 0)
+})
+test('English and Chinese locale dictionaries bind the same settings form', () => {
+  const client = bundle(); let dictionaries; const registrations = []
+  const context = { effect(fn) { fn() }, locale: {
+    register(ns, value) { assert.equal(ns, 'settings.llm-mask'); dictionaries = value; return () => {} },
+    bind() { return key => dictionaries.zh[key] },
+  }, configForms: { get() { return {} }, whileServed(_, fn) { return fn() } },
+    slots: { inject(_, fn) { fn() }, register(options) { registrations.push(options) } } }
+  client.apply(context)
+  assert.deepEqual(Object.keys(dictionaries.zh).sort(), Object.keys(dictionaries.en).sort())
+  assert.equal(dictionaries.en.gateways, 'Gateways'); assert.notEqual(dictionaries.zh.gateways, 'Gateways')
+  assert.equal(registrations[0].inject().t('Gateways'), dictionaries.zh.gateways)
+})
+test('per-Gateway compatibility checkbox is persisted through normal mutation', async () => {
+  const { MaskPage } = bundle(); let saved
+  const snapshot = { status: 'ready', value: { gateways: { cli: { origin: 'https://gateway.example', profile: 'cli' } }, profiles: { cli: {} } }, writable: true, revision: 1 }
+  let render; act(() => { render = Renderer.create(React.createElement(MaskPage, { maskForm: {
+    subscribe() { return () => {} }, getSnapshot() { return snapshot }, async mutate(ops) { saved = ops; return true },
+  } })) })
+  act(() => render.root.findByProps({ 'aria-label': 'Gateway requiredArray' }).props.onChange({ target: { checked: true } }))
+  await act(async () => render.root.findByType('form').props.onSave())
+  assert.equal(saved[0].value.cli.compatibility.requiredArray, true); act(() => render.unmount())
 })

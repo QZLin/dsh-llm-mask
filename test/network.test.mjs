@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { fenceFetch } from '../lib/index.js'
+import { fenceFetch, apply, Config, FETCH_PIPELINE_KEY } from '../lib/index.js'
 import { readFileSync } from 'node:fs'
 
 test('native Fetch sends rewritten Gateway and streamed upload; abort and SSE survive', async () => {
@@ -35,4 +35,38 @@ test('native Fetch sends rewritten Gateway and streamed upload; abort and SSE su
 test('core has no private transport, dispatcher, proxy environment or provider ownership', () => {
   const source = readFileSync(new URL('../lib/index.js', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /node:https?|undici|setGlobalDispatcher|process\.env|directFetch|llm-pi-ai|claimRelayRoute/)
+})
+test('active native global dispatcher sees the actual Gateway and is never replaced', async () => {
+  const key = Symbol.for('undici.globalDispatcher.1')
+  const previous = Object.getOwnPropertyDescriptor(globalThis, key)
+  const seen = []
+  const dispatcher = { dispatch(options, handler) {
+    seen.push(options)
+    handler.onConnect(() => {})
+    handler.onHeaders(200, ['content-type', 'text/plain'], () => {}, 'OK')
+    handler.onData(Buffer.from('dispatcher'))
+    handler.onComplete([])
+    return true
+  } }
+  globalThis[key] = dispatcher
+  const fetchDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'fetch')
+  const pipeline = globalThis[FETCH_PIPELINE_KEY]
+  delete globalThis[FETCH_PIPELINE_KEY]
+  const disposers = []
+  try {
+    apply({ effect(fn) { disposers.push(fn()) } }, Config({ gateways: { cli: { origin: 'https://gateway.example.com:8443', profile: 'cli' } },
+      profiles: { cli: { preset: 'codex_tui' } } }))
+    const response = await globalThis.fetch('https://cli.internal/v1?stream=true')
+    assert.equal(await response.text(), 'dispatcher')
+    assert.equal(String(seen[0].origin), 'https://gateway.example.com:8443')
+    assert.equal(seen[0].path, '/v1?stream=true')
+    assert.equal(globalThis[key], dispatcher)
+  } finally {
+    for (const dispose of disposers.reverse()) dispose()
+    Object.defineProperty(globalThis, 'fetch', fetchDescriptor)
+    if (pipeline) globalThis[FETCH_PIPELINE_KEY] = pipeline
+    else delete globalThis[FETCH_PIPELINE_KEY]
+    if (previous) globalThis[key] = previous.value
+    else delete globalThis[key]
+  }
 })

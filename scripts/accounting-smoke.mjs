@@ -1,4 +1,4 @@
-// Optional integration test. Point DSH_CLASH_VERGE_DIR at a built installation
+// Optional integration test. Point DSH_TRAFFIC_ACCOUNTING_DIR at a built installation
 // with @deepseek-ai/dsh-http-proxy available. No production dependency is added.
 import assert from 'node:assert/strict'
 import http from 'node:http'
@@ -9,8 +9,8 @@ import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { fenceFetch } from '../lib/index.js'
 
-const installation = process.env.DSH_CLASH_VERGE_DIR
-if (!installation) throw Error('Set DSH_CLASH_VERGE_DIR to a built dsh-clashVerge installation.')
+const installation = process.env.DSH_TRAFFIC_ACCOUNTING_DIR
+if (!installation) throw Error('Set DSH_TRAFFIC_ACCOUNTING_DIR to a built dsh-traffic-accounting installation.')
 const requireFromInstallation = createRequire(path.join(installation, 'package.json'))
 const { getGlobalDispatcher } = requireFromInstallation('undici')
 const { apply } = await import(pathToFileURL(path.join(installation, 'lib/index.js')))
@@ -67,7 +67,7 @@ try {
     }
     console.log(`PASS ${mode}: rewritten Gateway uses existing transport policy`)
   }
-  console.log('PASS accounting: gateway.example.com is recorded by dsh-clashVerge')
+  console.log('PASS accounting: gateway.example.com is recorded by dsh-traffic-accounting')
 } finally {
   for (const dispose of disposers.reverse()) if (typeof dispose === 'function') await dispose()
   for (const server of [bridge, upstream, origin]) {

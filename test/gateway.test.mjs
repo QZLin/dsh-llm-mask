@@ -217,3 +217,21 @@ test('compatibility drops stale body length only when changing JSON', async () =
   await c.fetch('https://codex.internal', { method: 'POST', body, headers: { 'content-type': 'application/json', 'content-length': '1' } })
   assert.equal(c.calls[0][1].headers.has('content-length'), false)
 })
+test('explicit RequestInit body replaces an already-consumed Request body', async () => {
+  const c = capture()
+  const request = new Request('https://codex.internal', { method: 'POST', body: 'old', headers: { authorization: 'provider' } })
+  await request.text()
+  await c.fetch(request, { body: 'replacement' })
+  assert.equal(await new Request(...c.calls[0]).text(), 'replacement')
+  assert.equal(c.calls[0][1].headers.get('authorization'), 'provider')
+})
+test('explicit RequestInit body replaces a locked stream without touching it', async () => {
+  const c = capture()
+  const request = new Request('https://codex.internal', { method: 'POST', body: 'old' })
+  const reader = request.body.getReader()
+  try {
+    await c.fetch(request, { body: 'replacement' })
+    assert.equal(await new Request(...c.calls[0]).text(), 'replacement')
+    assert.equal(request.body.locked, true)
+  } finally { reader.releaseLock() }
+})
