@@ -1,6 +1,6 @@
 {
   "name": "dsh-llm-mask",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "DeepSeek Harness Gateway routing, session-aware client identity presets and HTTP request compatibility",
   "keywords": [
     "deepseek-harness",
