@@ -6,10 +6,10 @@ import React from 'react'
 import Renderer, { act } from 'react-test-renderer'
 import yaml from 'js-yaml'
 
-function bundle() {
+function bundle(globals = {}) {
   let result
   vm.runInNewContext(fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'), {
-    URL, Headers,
+    URL, Headers, ...globals,
     window: { __ModuleLoader__: { load(module) {
       assert.equal(module.id, 'dsh-llm-mask')
       result = module.factory(name => name === 'react' ? React : { SettingsForm: props => React.createElement('form', props, props.children) })
@@ -296,4 +296,37 @@ test('untranslated dynamic validation errors retain their readable reason', asyn
   await act(async () => render.root.findByType('form').props.onSave())
   assert.match(render.root.findByProps({ role: 'alert' }).children[0], /unknown Client Profile: missing/)
   act(() => render.unmount())
+})
+test('settings panel keeps the sidebar desktop layout without collapsing into stacked cards', () => {
+  const mounted = []
+  const rows = []
+  const client = bundle({ document: {
+    getElementById() { return null },
+    createElement(tag) { return { tag, id: '', textContent: '', remove() {} } },
+    head: { append(el) { mounted.push(el) } },
+  } })
+  const snapshot = { status: 'ready', writable: true, value: { gateways: {}, profiles: {} } }
+  const form = { getSnapshot() { return snapshot }, subscribe() { return () => {} } }
+  client.apply({
+    effect(fn) { fn() },
+    configForms: { get() { return form }, whileServed(_, fn) { return fn() } },
+    slots: { inject(_, fn) { return fn() }, register(options, component) { rows.push({ options, component }); return () => {} } },
+  })
+  assert.equal(mounted.length, 1)
+  const css = mounted[0].textContent
+  assert.doesNotMatch(css, /@container\s+llm-mask\s*\(max-width:640px\)/)
+  assert.match(css, /@container\s+llm-mask\s*\(max-width:900px\)/)
+  assert.match(css, /@media\(max-width:640px\)/)
+  assert.match(css, /\.llmMask-panel\.llmMask-panel-settings\{height:auto;overflow:visible;padding:0\}/)
+  const main = rows.find(row => row.options.name === 'main')
+  const settings = rows.find(row => row.options.name === 'settings.section')
+  let mainRender, settingsRender
+  act(() => {
+    mainRender = Renderer.create(React.createElement(main.component, main.options.inject()))
+    settingsRender = Renderer.create(React.createElement(settings.component, settings.options.inject()))
+  })
+  assert.equal(mainRender.root.findByType('section').props.className, 'llmMask-panel')
+  assert.equal(settingsRender.root.findByType('section').props.className, 'llmMask-panel llmMask-panel-settings')
+  assert.equal(mainRender.root.findByType('table').props.className, settingsRender.root.findByType('table').props.className)
+  act(() => { mainRender.unmount(); settingsRender.unmount() })
 })

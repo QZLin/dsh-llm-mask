@@ -192,7 +192,7 @@ Bodies retain original bytes when no transformation changes them. Changed bodies
 
 Open **LLM Mask** directly from the left sidebar, or choose it in the Settings panel navigation. The same form remains available on the bundle settings page and component row configuration. English and Chinese locale dictionaries and a responsive layout are included.
 
-**Gateways** uses a compact table with alias, origin, Client Profile, compatibility and action columns. Each alias shows its generated `.internal` hostname. The table adapts to stacked rows in narrow settings panes.
+**Gateways** uses a compact table with alias, origin, Client Profile, compatibility and action columns. Each alias shows its generated `.internal` hostname. The table adapts to stacked rows in narrow viewports, keeping the Settings panel layout consistent with the left sidebar panel.
 
 **Client Profiles** uses a separate list of client masks. Each row exposes the name, preset, rule counts and removal action. Expand **Profile options** to edit versions, Claude system mode, auto fallback, opencode options and custom headers. **Advanced compatibility** contains additional overrides and path/query rules. Both sections have their own add controls and empty states.
 

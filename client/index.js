@@ -187,8 +187,8 @@ import { resolveGatewayAddress } from './gateway-address.js'
         ...providerHints.map(url => h('code', { key: url }, url))),
       error && h('p', { role: 'alert' }, error)));
     }
-    function MaskPanel(props) {
-      return h('section', { className: 'llmMask-panel' },
+    function MaskPanel({ surface, ...props }) {
+      return h('section', { className: surface === 'settings' ? 'llmMask-panel llmMask-panel-settings' : 'llmMask-panel' },
         h('h1', {}, props.t?.('LLM Mask') ?? 'LLM Mask'), h(MaskPage, props));
     }
     function MaskIcon({ size = 20 }) {
@@ -205,9 +205,9 @@ import { resolveGatewayAddress } from './gateway-address.js'
       const t = bound ? key => bound(localeKey(key)) : key => key;
       if (ctx.locale?.register) ctx.effect(() => ctx.locale.register(NS, { en: localeDictionary(en), zh: localeDictionary(zh) }), 'llm-mask: dictionaries');
       ctx.effect(mountStyles, 'llm-mask: responsive settings styles');
-      const register = (slot, options, component = MaskPage) => ctx.slots.inject(slot, () =>
+      const register = (slot, options, component = MaskPage, extra = {}) => ctx.slots.inject(slot, () =>
         ctx.slots.register({ ...options, name: slot, locale: NS,
-          inject: () => ({ maskForm: form, t }) }, component));
+          inject: () => ({ maskForm: form, t, ...extra }) }, component));
       // Own navigation entries must remain visible even when the Host cannot
       // serve the namespace. The page then shows its unavailable state.
       ctx.effect(() => register('main', { key: SETTINGS_NS }, MaskPanel), 'llm-mask: main settings panel');
@@ -216,7 +216,7 @@ import { resolveGatewayAddress } from './gateway-address.js'
       }, MaskIcon), 'llm-mask: sidebar entry');
       ctx.effect(() => register('settings.section', {
         id: SETTINGS_NS, order: 50, label: () => t('LLM Mask'),
-      }, MaskPanel), 'llm-mask: settings navigation');
+      }, MaskPanel, { surface: 'settings' }), 'llm-mask: settings navigation');
       for (const [slot, key] of [
         ['plugins.bundle.config', 'dsh-llm-mask'],
         ['plugins.row.config', 'dsh-llm-mask#llm-mask'],
