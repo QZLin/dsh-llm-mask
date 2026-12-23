@@ -1,6 +1,6 @@
 {
   "name": "dsh-llm-mask",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "description": "DeepSeek Harness Gateway routing, session-aware client identity presets and HTTP request compatibility",
   "keywords": [
     "deepseek-harness",
@@ -55,7 +55,7 @@
   "packageManager": "pnpm@12.16.1",
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.0-0 <0.4.0-0 || ^0.3.0-0"
+    "dsh": ">=0.2.0-0 <0.4.0-0 || ^0.3.0-0 || ^0.4.0-alpha.1"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "*",
