@@ -5,3 +5,4 @@
 {"kind":"event","at":"2026-12-30T13:03:05.952Z","event":{"type":"check.done","result":{"check":"web","outcome":"pass","fingerprint":"","detail":"dsh web: http://127.0.0.1:46855/?token=<redacted>\n"}}}
 {"kind":"event","at":"2026-12-30T13:03:05.974Z","event":{"type":"tree.inspected","changed":true,"files":1}}
 {"kind":"event","at":"2026-12-30T13:03:09.116Z","event":{"type":"proposal.published","proposal":{"branch":"dsh-migrate/proposal","headSha":"7a1b283a2fa931fc0acb9c1cdf9638279f1cc3a8","pullRequest":{"number":8,"url":"https://github.com/QZLin/dsh-llm-mask/pull/8"},"draft":false}}}
+{"kind":"event","at":"2026-12-30T13:03:13.091Z","event":{"type":"pull-request.closed","number":8,"merged":true}}
